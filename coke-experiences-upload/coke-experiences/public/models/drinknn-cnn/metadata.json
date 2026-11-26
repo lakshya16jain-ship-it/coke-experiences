@@ -1,0 +1,11 @@
+{
+ "tfjsVersion": "4.22.0",
+ "modelName": "DrinkNN CNN",
+ "labels": [
+  "Coke can or bottle",
+  "Other drink",
+  "Nothing"
+ ],
+ "imageSize": 224,
+ "note": "MobileNet transfer learning on public GitHub photos; see model_card.md"
+}

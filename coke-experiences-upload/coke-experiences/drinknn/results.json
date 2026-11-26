@@ -1,0 +1,214 @@
+{
+ "app": {
+  "precision": 0.23529411764705882,
+  "recall": 0.8,
+  "f1": 0.36363636363636365,
+  "fpr": 0.053061224489795916,
+  "auc": 0.8823469387755102,
+  "ap": 0.33781866697663143,
+  "flagged": 136,
+  "top_fp": [
+   [
+    "glass_breaking",
+    0.8
+   ],
+   [
+    "mouse_click",
+    0.3
+   ],
+   [
+    "pouring_water",
+    0.225
+   ],
+   [
+    "water_drops",
+    0.225
+   ],
+   [
+    "brushing_teeth",
+    0.175
+   ],
+   [
+    "clock_alarm",
+    0.15
+   ]
+  ]
+ },
+ "app_robust": {
+  "precision": 0.25,
+  "recall": 0.75,
+  "f1": 0.375,
+  "fpr": 0.04591836734693878,
+  "auc": 0.8639030612244898,
+  "ap": 0.4120809491016394,
+  "flagged": 120,
+  "top_fp": [
+   [
+    "glass_breaking",
+    0.675
+   ],
+   [
+    "mouse_click",
+    0.275
+   ],
+   [
+    "water_drops",
+    0.225
+   ],
+   [
+    "brushing_teeth",
+    0.175
+   ],
+   [
+    "pouring_water",
+    0.175
+   ],
+   [
+    "crackling_fire",
+    0.15
+   ]
+  ]
+ },
+ "dsp_cv": {
+  "precision": 0.42,
+  "recall": 0.525,
+  "f1": 0.4666666666666667,
+  "fpr": 0.01479591836734694,
+  "chosen": [
+   {
+    "lev": 24,
+    "hf": 1.2,
+    "zcr": 0.18,
+    "on": 20,
+    "dmin": 0.06,
+    "dmax": 0.6
+   },
+   {
+    "lev": 18,
+    "hf": 1.2,
+    "zcr": 0.3,
+    "on": 14,
+    "dmin": 0.06,
+    "dmax": 0.6
+   },
+   {
+    "lev": 18,
+    "hf": 1.2,
+    "zcr": 0.3,
+    "on": 14,
+    "dmin": 0.06,
+    "dmax": 0.6
+   },
+   {
+    "lev": 24,
+    "hf": 0.8,
+    "zcr": 0.18,
+    "on": 14,
+    "dmin": 0.06,
+    "dmax": 0.6
+   },
+   {
+    "lev": 18,
+    "hf": 1.2,
+    "zcr": 0.3,
+    "on": 14,
+    "dmin": 0.06,
+    "dmax": 0.6
+   }
+  ]
+ },
+ "dsp_all_params": {
+  "lev": 18,
+  "hf": 1.2,
+  "zcr": 0.3,
+  "on": 14,
+  "dmin": 0.06,
+  "dmax": 0.6
+ },
+ "dsp_all_top_fp": [
+  [
+   "glass_breaking",
+   0.2
+  ],
+  [
+   "mouse_click",
+   0.175
+  ],
+  [
+   "water_drops",
+   0.15
+  ],
+  [
+   "crackling_fire",
+   0.05
+  ],
+  [
+   "keyboard_typing",
+   0.05
+  ],
+  [
+   "brushing_teeth",
+   0.025
+  ]
+ ],
+ "logreg": {
+  "precision": 0.5441176470588235,
+  "recall": 0.925,
+  "f1": 0.6851851851851852,
+  "fpr": 0.015816326530612244,
+  "auc": 0.9955994897959184,
+  "ap": 0.8279926402415854,
+  "top_fp": [
+   [
+    "glass_breaking",
+    0.4
+   ],
+   [
+    "mouse_click",
+    0.1
+   ],
+   [
+    "chirping_birds",
+    0.05
+   ],
+   [
+    "clock_alarm",
+    0.05
+   ],
+   [
+    "keyboard_typing",
+    0.05
+   ]
+  ]
+ },
+ "gbdt": {
+  "precision": 0.8918918918918919,
+  "recall": 0.825,
+  "f1": 0.8571428571428571,
+  "fpr": 0.0020408163265306124,
+  "auc": 0.9976785714285714,
+  "ap": 0.9199255714072856,
+  "top_fp": [
+   [
+    "glass_breaking",
+    0.075
+   ],
+   [
+    "sneezing",
+    0.025
+   ],
+   [
+    "airplane",
+    0.0
+   ],
+   [
+    "breathing",
+    0.0
+   ],
+   [
+    "brushing_teeth",
+    0.0
+   ]
+  ]
+ }
+}

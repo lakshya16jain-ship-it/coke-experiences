@@ -1,0 +1,69 @@
+rules_version = '2';
+// Every write is tied to the signed-in user (anonymous or Google). Nobody can edit someone else's data.
+service cloud.firestore {
+  match /databases/{database}/documents {
+    function signedIn() { return request.auth != null; }
+    function me() { return request.auth.uid; }
+    function staff() { return signedIn() && request.auth.token.staff == true; }
+    function writesOwn() { return signedIn() && request.resource.data.uid == me(); }
+    function ownsDoc() { return signedIn() && resource.data.uid == me(); }
+    function inSquad(code) { return exists(/databases/$(database)/documents/squadMembers/$(code + '__' + me())); }
+
+    match /profiles/{uid} {
+      allow read: if signedIn();
+      allow write: if signedIn() && uid == me();
+    }
+    // Leaderboard row. Deleted when "Show me on the leaderboard" is off.
+    match /players/{uid} {
+      allow read: if signedIn();
+      allow create, update: if signedIn() && uid == me() && request.resource.data.uid == me();
+      allow delete: if signedIn() && uid == me();
+    }
+    match /posts/{id} {
+      allow read: if signedIn();
+      allow create: if writesOwn() && request.resource.data.caption is string && request.resource.data.caption.size() <= 160;
+      allow delete: if ownsDoc() || staff();
+    }
+    match /comments/{id} {
+      allow read: if signedIn();
+      allow create: if writesOwn() && request.resource.data.text is string && request.resource.data.text.size() <= 200;
+      allow delete: if ownsDoc() || staff();
+    }
+    match /cheers/{id} {
+      allow read: if signedIn();
+      allow create: if writesOwn() && id == request.resource.data.pid + '__' + me();
+      allow delete: if ownsDoc();
+    }
+    match /squads/{code} {
+      allow read: if signedIn();
+      allow create: if signedIn() && request.resource.data.owner == me() && code.size() == 6;
+      allow update, delete: if signedIn() && resource.data.owner == me();
+      // "Share my posts with my squad only": only members can read these.
+      match /posts/{id} {
+        allow read: if signedIn() && inSquad(code);
+        allow create: if writesOwn() && inSquad(code);
+        allow delete: if ownsDoc();
+      }
+    }
+    match /squadMembers/{id} {
+      allow read: if signedIn();
+      allow create, update: if writesOwn() && id == request.resource.data.code + '__' + me();
+      allow delete: if ownsDoc();
+    }
+    match /rsvps/{id} {
+      allow read: if signedIn();
+      allow create, update: if writesOwn() && id == request.resource.data.eid + '__' + me();
+      allow delete: if ownsDoc();
+    }
+    // DrinkNN results. Users see only their own; fraud signals across users come from the fraudSignals function.
+    match /checks/{id} {
+      allow read: if ownsDoc() || staff();
+      allow create: if writesOwn() && request.resource.data.score is number;
+      allow update: if staff();
+    }
+    match /receipts/{hash} {
+      allow get: if signedIn();
+      allow create: if writesOwn();
+    }
+  }
+}

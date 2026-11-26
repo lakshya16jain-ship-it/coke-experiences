@@ -1,0 +1,8 @@
+tensorflow-cpu==2.20.0
+tf-keras==2.20.1
+tensorflowjs==4.22.0   # install with --no-deps; see README
+pillow
+numpy
+h5py
+scikit-learn
+setuptools<70

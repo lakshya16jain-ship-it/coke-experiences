@@ -1,0 +1,14 @@
+node_modules/
+functions/node_modules/
+.firebase/
+.firebaserc
+firebase-debug.log
+firestore-debug.log
+service-account*.json
+*.serviceaccount.json
+drinknn/ESC-50/
+drinknn/*.npy
+__pycache__/
+.DS_Store
+android/
+ios/

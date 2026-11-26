@@ -1,0 +1,358 @@
+\documentclass[10pt,twocolumn]{article}
+\usepackage[letterpaper,margin=0.8in,columnsep=0.28in]{geometry}
+\usepackage[T1]{fontenc}
+\usepackage{lmodern}
+\usepackage{microtype}
+\usepackage{amsmath,amssymb}
+\usepackage{booktabs,tabularx,array}
+\usepackage{xcolor}
+\usepackage{enumitem}
+\usepackage[ruled,vlined,linesnumbered]{algorithm2e}
+\usepackage{graphicx}
+\usepackage{tikz}
+\usetikzlibrary{positioning,arrows.meta,fit,backgrounds,calc}
+\usepackage[hidelinks]{hyperref}
+\usepackage{url}
+\usepackage{titlesec}
+\usepackage{caption}
+\captionsetup{font=small,labelfont=bf}
+\definecolor{cokered}{HTML}{E3001B}
+\definecolor{ink}{HTML}{1D1416}
+\definecolor{soft}{HTML}{FFF1F1}
+\definecolor{gold}{HTML}{F5B21B}
+\titleformat{\section}{\large\bfseries\color{ink}}{\thesection}{0.6em}{}
+\titleformat{\subsection}{\normalsize\bfseries\color{ink}}{\thesubsection}{0.5em}{}
+\setlist{nosep,leftmargin=1.2em}
+\newcommand{\dnn}{DrinkNN}
+\newcolumntype{L}[1]{>{\raggedright\arraybackslash}p{#1}}
+\SetAlFnt{\small}
+
+\title{\vspace{-1.2em}\textbf{\dnn: Proof-of-Consumption Verification\\for Brand Loyalty Programs}}
+\author{Lakshya Jain\\BU111 Live Case \#6 team, Wilfrid Laurier University}
+\date{November 2026}
+
+\begin{document}
+\maketitle
+
+\begin{abstract}
+\noindent Brand loyalty programs reward behaviour, but they can only reward what they can verify. The standard proof, a photographed receipt, proves a purchase rather than consumption, depends on the retailer, and can now be forged with generative AI. We present \dnn, a verification system that proves a sealed product was opened in front of the phone's camera. Its key observation is that opening a sealed package is an event that cannot be repeated: a can's tab, a bottle's tamper ring and a crown cap each break once. \dnn{} records a short in-app clip and fuses four signals: an acoustic detector for the package's seal-break sound, a convolutional neural network (CNN) that recognizes the product and its sealed or open state, a consumption cue such as cola poured into a glass, and the production code printed on the package. A per-product \emph{package profile} configures which signals to expect, so the same system covers aluminum cans, carbonated and still plastic bottles, glass bottles and, beyond drinks, snack bags and wrapped bars. Signals are combined into an interpretable risk score with a fraud graph and human review. Perception runs on the phone, so verification costs almost nothing per check. The design target is economic security: the cheapest way to pass is to open a genuine product. On ESC-50 (2,000 clips, 50 sound classes), \dnn's learned sound model detects can openings with a ROC AUC of 0.998, 89\% precision and 83\% recall at a 0.2\% false-positive rate under five-fold cross-validation, against an AUC of 0.86 for a hand-tuned burst detector. We describe the threat model, package taxonomy, architecture and algorithms, report these results and functional tests of a working prototype, and use Coca-Cola Experiences, a loyalty program for newcomers to Canada, as a case study.
+\end{abstract}
+
+\section{Introduction}
+Loyalty programs turn purchase data into rewards, targeting and proof of return on investment. Their value therefore depends on how well they verify what members did. Three proofs dominate today, and each has a gap:
+\begin{itemize}
+\item \textbf{Receipts} prove a purchase, not consumption, and are increasingly easy to fake. AI can alter receipt fields imperceptibly~\cite{aiforge}, and a 2026 dataset contains 935 receipts generated entirely by GPT-4o~\cite{gpt4oreceipt}.
+\item \textbf{Loyalty-card links and till scans} are reliable but require a retail partner at every store~\cite{ibotta}.
+\item \textbf{On-pack codes} are reliable but require changing the packaging line and only run on promotional packs.
+\end{itemize}
+Shopping apps already face a 46\% fraud rate, against 22\% across all app types~\cite{appsflyer}. Fraud wastes the reward budget, and it also corrupts the purchase data the program exists to collect.
+
+\paragraph{Key idea.} Proving that a person swallowed a drink is infeasible. Proving that a \emph{sealed} package was opened on camera is feasible, because a seal breaks once. If the cheapest way to pass a check is to open a new, genuine product, then even a dishonest member produces the outcome the brand pays for. This holds for any package with a one-time seal, not only for cans.
+
+\paragraph{Contributions.}
+\begin{itemize}
+\item A taxonomy of seal-break signatures across package types, encoded as package profiles (\S\ref{sec:tax}).
+\item \dnn, a multimodal verification pipeline that runs on the phone: seal-break audio, a product-and-state CNN, consumption cues and code OCR, with an audio--visual timing constraint (\S\ref{sec:arch}--\S\ref{sec:algo}).
+\item An economic-security formulation and an interpretable risk score with a fraud graph (\S\ref{sec:problem}, \S\ref{sec:risk}).
+\item Integration with loyalty programs: points, KPIs and incrementality measurement, with a Coca-Cola case study (\S\ref{sec:loyalty}).
+\item A learned seal-break sound model evaluated on ESC-50, exported to run in the phone's browser with verified parity (\S\ref{sec:results}).
+\item A working prototype and an evaluation plan for the remaining modules (\S\ref{sec:impl}, \S\ref{sec:eval}).
+\end{itemize}
+
+\section{Background and related work}
+Table~\ref{tab:methods} compares how loyalty programs verify behaviour.
+
+\begin{table}[t]
+\centering\small
+\caption{Verification methods for loyalty programs. \dnn{} is the only one that observes consumption without a retailer or a packaging change.}\label{tab:methods}
+\begin{tabular}{@{}L{0.34\columnwidth}cccc@{}}
+\toprule
+Method & \rotatebox{70}{Hard to forge} & \rotatebox{70}{No retailer} & \rotatebox{70}{No pack change} & \rotatebox{70}{Sees consumption} \\
+\midrule
+Receipt photo~\cite{fetch} & -- & \checkmark & \checkmark & -- \\
+Loyalty card / till scan~\cite{ibotta} & \checkmark & -- & \checkmark & -- \\
+Unique on-pack code & \checkmark & \checkmark & -- & -- \\
+Single product photo~\cite{wecheer} & -- & \checkmark & \checkmark & partly \\
+\textbf{\dnn{} clip} & \checkmark & \checkmark & \checkmark & \checkmark \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+\paragraph{Receipts and purchase data.} Fetch built proprietary receipt scanning and fraud models~\cite{fetch}. Commercial OCR adds screenshot and AI-image detection at about \$0.08 per receipt~\cite{veryfi}. Receipt-forgery benchmarks include ``Find it again!''~\cite{finditagain} and newer AI-forgery sets~\cite{aiforge,gpt4oreceipt}.
+
+\paragraph{Consumption and use verification.} Wecheer's Snap \& Earn recognizes from a photo whether a pack is opened and being consumed, and is deployed with Mars~\cite{wecheer}. An Audio Analytic patent rewards users when an app detects a product-use sound; it names opening a pressurized beverage and a packet of crisps, and distinguishing a can from a bottle~\cite{sonification}. Open Loyalty scores photo proof for loyalty actions~\cite{openloyalty}. \dnn{} differs by requiring a seal-break \emph{event} seen and heard together, which a single photo of an empty or pre-opened package cannot supply.
+
+\paragraph{Integrity.} Niantic counters GPS spoofing with layered signals and visual positioning~\cite{niantic}. App Attest and Play Integrity attest that requests come from a genuine app on a genuine device~\cite{integrity}. C2PA signs camera captures on some phones, though it can be forged~\cite{c2pa}.
+
+\section{Problem formulation}\label{sec:problem}
+A member submits a clip $v$ and a code image $c$ for product $s$. The verifier outputs approve, review or reject. Let $R$ be the reward value of one approved check and let an attack $m$ cost $c_m$ and pass with probability $p_m$. The expected cost to earn one reward by attack $m$ is $c_m/p_m$. We call the system \emph{economically secure} for product $s$ if
+\begin{equation}
+\min_m \frac{c_m}{p_m} \;\ge\; \min\big(R,\; c_{\text{genuine}}\big),
+\end{equation}
+where $c_{\text{genuine}}$ is the cost of buying and opening a real product. In words: no attack is cheaper than either forgoing the reward or buying the product. Weekly caps bound $R$ per account; multi-account defenses bound the number of accounts. For honest members we also bound the false-reject rate, $\Pr[\text{reject}\mid\text{genuine}]\le\epsilon$, with $\epsilon=1\%$ as a target.
+
+\section{Package taxonomy}\label{sec:tax}
+A seal-break leaves an acoustic signature and a visual state change. Table~\ref{tab:tax} summarizes the profiles \dnn{} is designed to support. The prototype implements the can, carbonated plastic bottle, glass bottle and still-drink profiles, and routes fountain drinks to a till scan. So far only the can profile has a learned sound model. Each profile names the expected sound, the sealed and open visual states, a consumption cue and where the production code is printed.
+
+\begin{table*}[t]
+\centering\small
+\caption{Package profiles. Each profile configures which signals \dnn{} expects and how much each counts.}\label{tab:tax}
+\begin{tabularx}{\textwidth}{@{}L{2.3cm}L{3.3cm}L{3.6cm}L{3.2cm}X@{}}
+\toprule
+Package & Seal-break sound & Visual state change & Consumption cue & Code location / notes \\
+\midrule
+Aluminum can (carbonated) & Sharp pressure-release burst, $\sim$0.05--0.5\,s & Tab flat $\to$ raised, opening visible & Cola poured into clear glass & Base. Strongest profile. \\
+PET bottle, carbonated & Tamper-ring clicks, then a hiss as the cap turns & Ring joined to cap $\to$ ring left on neck, cap off & Pour into glass, or level drop & Neck or cap. Re-screwed caps fail: the ring stays broken. \\
+Glass bottle, crown cap & Short pop as the opener lifts the crown & Crown on $\to$ bent crown off & Pour into glass & Neck or label. \\
+PET bottle, still (water, juice) & Ring clicks only, no hiss & Ring joined $\to$ ring broken & Level drop between frames & Neck. Weaker audio; weight shifts to vision. \\
+Fountain or cup & None (no seal) & None & None & Use till scan or dispenser QR instead. \\
+Snack bag & Tear and crinkle & Sealed edge $\to$ torn open & Contents visible & Back seam. Beyond drinks. \\
+Wrapped bar & Wrapper tear & Wrapped $\to$ opened & Bar partly unwrapped & Wrapper. Beyond drinks. \\
+\bottomrule
+\end{tabularx}
+\end{table*}
+
+Profiles are data, not code. Adding a product means adding a profile, training images and (for a new sound class) a few dozen audio examples.
+
+\section{Architecture}\label{sec:arch}
+Figure~\ref{fig:arch} shows the system. The phone performs all perception. The cloud holds package profiles, scores risk, keeps the claim registry, runs the fraud graph and feeds the loyalty ledger.
+
+\begin{figure*}[t]
+\centering
+\begin{tikzpicture}[
+  font=\small,
+  box/.style={draw=ink,rounded corners=3pt,fill=white,align=center,minimum height=0.9cm,inner sep=4pt,text width=2.55cm},
+  red/.style={box,fill=soft,draw=cokered},
+  grp/.style={draw=ink!40,rounded corners=6pt,inner sep=7pt},
+  arr/.style={-{Stealth[length=2.2mm]},thick,draw=ink!80}]
+\node[box] (cap) {In-app capture\\\footnotesize clip, 3--10 s};
+\node[red,right=0.45cm of cap] (aud) {Seal-break audio\\\footnotesize DSP + sound model};
+\node[red,below=0.35cm of aud] (frm) {Key-frame sampler\\\footnotesize aligned to sound};
+\node[red,right=0.45cm of aud] (cnn) {\dnn{} vision CNN\\\footnotesize product, state};
+\node[red,below=0.35cm of cnn] (cons) {Consumption cue\\\footnotesize pour, level, contents};
+\node[box,below=0.35cm of frm] (ocr) {Code OCR\\\footnotesize on device};
+\node[box,below=0.35cm of cap] (att) {Device attest\\\footnotesize App Attest / Play};
+\node[box,below=0.35cm of att] (fp) {Profile cache\\\footnotesize package rules};
+\node[box,below=0.35cm of cons] (vlm) {VLM fallback\\\footnotesize uncertain clips only};
+\begin{scope}[on background layer]
+\node[grp,fit=(cap)(aud)(cnn)(cons)(ocr)(fp)(vlm),label={[font=\small\bfseries,text=cokered]above:Phone (on-device)}] (phone) {};
+\end{scope}
+\node[box,right=1.1cm of cnn,yshift=-0.6cm] (api) {Check API\\\footnotesize features only};
+\node[box,below=0.35cm of api] (risk) {Fusion + risk\\\footnotesize score, decision};
+\node[box,below=0.35cm of risk] (reg) {Claim registry\\\footnotesize codes, devices};
+\node[box,right=0.45cm of api] (prof) {Package profiles\\\footnotesize per product};
+\node[box,below=0.35cm of prof] (graph) {Fraud graph\\\footnotesize shared phones, codes};
+\node[box,below=0.35cm of graph] (con) {Review console\\\footnotesize labels for training};
+\node[box,below=0.35cm of reg,fill=gold!25,draw=gold!80!black] (lot) {Brand lot records\\\footnotesize plant, time, region};
+\node[box,below=0.35cm of con] (pts) {Loyalty ledger\\\footnotesize points, KPIs};
+\begin{scope}[on background layer]
+\node[grp,fit=(api)(prof)(lot)(pts),label={[font=\small\bfseries,text=ink]above:Cloud}] {};
+\end{scope}
+\draw[arr] (cap)--(aud); \draw[arr] (aud)--(frm); \draw[arr] (cap.east) to[out=0,in=180] (frm.west);
+\draw[arr] (frm)--(cnn); \draw[arr] (frm)--(cons);
+\draw[arr] (cons)--(vlm);
+\draw[arr] (cnn.east)--++(0.5,0)|-(api.west); \draw[arr] (vlm.east)-|($(cnn.east)+(0.5,0)$);
+\draw[arr] (ocr.east)-|($(cnn.east)+(0.5,0)$);
+\draw[arr] (att.south)--(fp.north);
+\draw[arr] (api)--(risk); \draw[arr] (risk)--(reg); \draw[arr] (reg)--(lot);
+\draw[arr] (prof)--(graph); \draw[arr] (graph)--(con); \draw[arr] (con)--(pts);
+\draw[arr] (graph.west)--(risk.east); \draw[arr] (prof.west)--(api.east);
+\end{tikzpicture}
+\caption{\dnn{} architecture. Red boxes are the perception modules, all on the phone. Only scores, timestamps, the parsed code and, for uncertain clips, three small frames reach the cloud. Package profiles configure every module per product. The gold box is a proposed integration with the brand's production records.}\label{fig:arch}
+\end{figure*}
+
+\paragraph{Member flow.} The app asks what the member is opening (can, plastic bottle, glass bottle, still drink, or fountain drink) and loads that product's profile. The member records a short clip with the sealed product in frame, opens it, and shows the consumption cue (for a drink, a pour into a clear glass). The member then photographs the production code. Products without a seal, such as fountain drinks, are routed to a till or dispenser scan.
+
+\section{Algorithms}\label{sec:algo}
+\subsection{Seal-break audio}
+\paragraph{Pressure release (cans, carbonated bottles, crowns).} For 20\,ms frames with 10\,ms hop we compute energy $E_k$ in dB, a first-difference ratio $H_k=\sum(x_n-x_{n-1})^2/\sum x_n^2$ (near 0 for speech vowels and hum, near 2 for noise) and zero-crossing rate $Z_k$. The noise floor $B$ is the 30th percentile of $E_k$. Algorithm~\ref{alg:psst} returns the strongest burst that is loud, noise-like, abrupt and short. Its parameters come from the package profile: the duration window is narrow for cans and crowns and wider for a bottle's hiss.
+
+\begin{algorithm}[t]
+\caption{Pressure-release detection}\label{alg:psst}
+\KwIn{frames $(E_k,H_k,Z_k,t_k)$, floor $B$, profile window $[d_{\min},d_{\max}]$}
+\KwOut{onset $t^\ast$ and rise $R$, or none}
+best $\gets$ none\;
+\For{$k \gets 3$ \KwTo $K$}{
+  \If{$E_k \ge B{+}12$ \textbf{and} $H_k \ge 0.8$ \textbf{and} $Z_k \ge 0.18$}{
+    $o \gets E_k - \min(E_{k-3},E_{k-2})$ \tcp*{onset}
+    \lIf{$o < 8$}{\textbf{continue}}
+    extend $j \gets k$ while $E_{j+1} > B{+}6$ and $H_{j+1} > 0.5$\;
+    $d \gets t_j - t_k + 0.02$\;
+    \lIf{$d \notin [d_{\min}, d_{\max}]$}{\textbf{continue}}
+    $R \gets \max_{k\le i\le j} E_i - B$;\; $s \gets R + 4H_k + o$\;
+    \lIf{$s >$ best.$s$}{best $\gets (s, t_k, R)$}
+  }
+}
+\Return best\;
+\end{algorithm}
+
+\paragraph{Learned sound model.} The burst detector is fast and needs no data, but it also fires on other sharp sounds (\S\ref{sec:results}). For the can profile, \dnn{} adds a learned model. The audio is resampled to 44.1\,kHz and a 5\,s window is taken around the detected onset. We compute 40 log-mel bands (50\,Hz to Nyquist, 1,024-point FFT, hop 512, Hann window) and summarize them into a 166-dimensional vector: the mean, standard deviation and maximum of each band over time, the mean absolute frame-to-frame change of each band, the 50th, 90th and 99th percentiles of each frame's largest change (a spectral-flux proxy), and the burst detector's score, rise and duration. A gradient-boosted tree classifier (300 trees, learning rate 0.05, balanced class weights) outputs $P(\text{can opening})$. The sound counts as \emph{heard} if the burst detector fires or $P\ge0.5$; a burst with $P<0.2$ adds a ``sound doesn't match'' risk. Tamper-ring clicks, bag tears and a \emph{speech} class (to catch a spoken ``psst'') are the next sound classes to add, using a small CNN on log-mel spectrograms.
+
+\subsection{Key frames and timing}
+For a clip of length $D$ with audio onset $t^\ast$, \dnn{} samples $f_1$ near the start (sealed), $f_2$ at $t^\ast{+}0.35$\,s (just opened) and $f_3$ near the end (consumption). If no onset is found, $f_2$ is taken at $0.45D$. The visual state change must agree with the sound:
+\begin{equation}
+\big|\,t^\ast - t_{\text{vis}}\,\big| \le \delta, \qquad \delta = 0.5\ \text{s},
+\end{equation}
+where $t_{\text{vis}}$ is the first frame classified \emph{open}. A sound with no matching state change, or a state change with no sound, adds risk.
+
+\subsection{Vision CNN}
+The vision model classifies each key frame into (product, state) classes from the profile, for example \emph{can--sealed}, \emph{can--open}, \emph{bottle--ring intact}, \emph{bottle--ring broken}, \emph{other brand}, plus consumption classes such as \emph{cola in glass} and \emph{nothing poured}. The prototype trains it in Google Teachable Machine, which fine-tunes MobileNet in the browser and exports to TensorFlow.js~\cite{tm}; production would use a larger on-device model. Inputs are center-cropped to $224{\times}224$ and scaled to $[-1,1]$. With $p_c(f)$ the softmax output:
+\begin{align}
+\text{product} &= \big[\max_{f\in\{f_1,f_2\}} p_{\text{brand}}(f) > 0.6\big]\nonumber\\ &\quad\wedge \big[p_{\text{brand}} > p_{\text{other}}\big],\\
+\text{opened} &= \big[p_{\text{sealed}}(f_1) > 0.6\big] \wedge \big[p_{\text{open}}(f_2) > 0.6\big],\\
+\text{consumed} &= \big[p_{\text{cue}}(f_3) > 0.6\big].
+\end{align}
+The consumption cue defeats empty and pre-opened packages: an empty can looks sealed from the side but cannot pour, and a re-screwed bottle shows a broken tamper ring in $f_1$.
+
+\subsection{Vision-language fallback}
+For clips the CNN leaves uncertain, three small frames are sent to a vision-language model (Claude in the prototype) with a fixed JSON prompt: product and brand, sealed in $f_1$, open in $f_2$, consumption cue in $f_3$, and whether the frames look like a replayed screen. This also handles new packages before their profile has training data.
+
+\subsection{Production-code OCR}
+On-device OCR (Tesseract, LSTM engine) reads the code printed on the package; for Coca-Cola this is the best-before date, plant ID, line and time~\cite{cokecode}. These codes are shared by every unit made on that line in the same minute, so they are not unique. The registry therefore allows one claim per code per account and flags codes claimed by many accounts. With the brand's production records, the server can also confirm that the lot exists and shipped to the member's region.
+
+\section{Risk scoring and fraud graph}\label{sec:risk}
+Signals are fused into a score $S=\min\big(100,\sum_i w_i\,\mathbb{1}[\text{signal } i]\big)$ with profile-specific weights; Table~\ref{tab:weights} gives the can profile used in the prototype. Decisions: approve if $S<30$, review if $30\le S<60$, reject if $S\ge60$. Weaker profiles, such as still bottles with no hiss, shift weight from audio to the tamper ring and level drop. Reviewer decisions are stored as labels, and once enough exist a gradient-boosted model replaces the sum, with thresholds set to keep the false-reject rate below $\epsilon$.
+
+\begin{table}[t]
+\centering\small
+\caption{Risk weights, can profile (prototype).}\label{tab:weights}
+\begin{tabularx}{\columnwidth}{@{}Xr@{}}
+\toprule
+Signal & Points \\
+\midrule
+Same account reused this code & 45 \\
+Looks like a screen or replay & 40 \\
+No seal-break sound & 35 \\
+Not the brand's product & 35 \\
+Experience photo does not match & 30 \\
+Best-before date has passed & 30 \\
+More than one account on this phone & 30 \\
+No sealed$\to$open change seen & 25 \\
+No consumption cue (empty?) & 25 \\
+Same code claimed by $\ge8$ accounts & 25 \\
+Best-before more than 420 days out & 15 \\
+Three or more checks in 24 h & 15 \\
+Code not read & 12 \\
+Weak sound (rise $<16$ dB) & 10 \\
+Unusual clip length ($<1$ or $>20$ s) & 10 \\
+Product or cue not checked & 8--10 \\
+\bottomrule
+\end{tabularx}
+\end{table}
+
+\paragraph{Fraud graph.} The console links accounts to devices and to claim keys. A device with more than one account, or a code with five or more accounts, is shown as a possible ring. Device identity uses a hashed install ID in the prototype and platform attestation in production~\cite{integrity}.
+
+\paragraph{Threats.} Table~\ref{tab:threats} lists attacks and counters.
+
+\begin{table}[t]
+\centering\small
+\caption{Attacks and counters.}\label{tab:threats}
+\begin{tabularx}{\columnwidth}{@{}L{0.38\columnwidth}X@{}}
+\toprule
+Attack & Counter \\
+\midrule
+Forged receipt & Receipts not used \\
+Empty or pre-opened package & No sound; open in $f_1$; no consumption cue \\
+Re-screwed bottle & Tamper ring already broken in $f_1$ \\
+Refilled bottle & Ring broken; code already claimed \\
+Other brand & Vision CNN; code format \\
+Replayed video & In-app capture; replay check; attestation \\
+Saying or playing ``psst'' & Speech class; sound--vision timing \\
+Many accounts & Phone login; device graph \\
+Shared code & One claim per account; cluster alert \\
+AI-generated video & Attestation; real code; cost $>$ reward \\
+\bottomrule
+\end{tabularx}
+\end{table}
+
+\section{Loyalty program integration}\label{sec:loyalty}
+\dnn{} exposes one event to the loyalty platform: \emph{verified opening} of product $s$ by member $u$ at time $t$, with a risk score. Programs build on it in three ways.
+
+\paragraph{Rewards.} Points are granted on approve, held on review and withheld on reject. Caps per member and week keep $R$ small relative to the product's price, which is what makes the economic-security condition easy to meet.
+
+\paragraph{KPIs.} Verified openings give a clean per-member series: the share of members with a verified opening in each of the last four weeks (weekly+ rate), retention of that habit 12 weeks later, streak depth and referral rate. Because events are verified, these KPIs are not inflated by fraud.
+
+\paragraph{Incrementality.} Member data cannot show causation, because members self-select. Programs should compare pilot and matched control regions with a difference-in-differences estimate of lift in the segment's weekly+ rate, using surveys or the brand's sales data, which \dnn{} does not replace.
+
+\subsection{Case study: Coca-Cola Experiences}
+Coca-Cola Experiences is a proposed program for Gen Z newcomers from India, a group of about 98,770 new permanent residents in 2025~\cite{pr2025}. In a survey of 1,006 newcomers, 75\% said they are more likely to shop where there is a loyalty program~\cite{sago}. Members complete one Canadian ``First'' a week (a first snowfall, Diwali in Brampton, a cricket watch party) and verify a Coca-Cola, Sprite or Fanta can or bottle with \dnn. 100 points per week reach a free drink every four weeks; 1,000 points buy an entry in a draw for a trip home. The free drink costs about \$0.49 in product cost, using Coca-Cola Consolidated's FY2024 results as a proxy (team estimate)~\cite{ccbcc}. A perfect cheater gains a few dollars a year, while each passing check requires opening a genuine bottle or can. Partner restaurants serving fountain drinks use till scans instead. The program's goal is 10\% more weekly Coca-Cola drinkers in the segment within 12 months, tested in four pilot cities against four control cities.
+
+\section{Privacy and cost}\label{sec:privacy}
+The clip never leaves the phone; at most three down-scaled frames do, and only for uncertain clips. Codes are stored as parsed fields. Members can turn off AI checks (sending clips to human review instead), download their data and delete it, consistent with PIPEDA. Checks run cheapest-first: device integrity, audio, vision and OCR on the phone at no marginal server cost; single-key registry reads; then the vision-language model for the uncertain band; then a person. For comparison, receipt OCR services cost about \$0.08 per receipt~\cite{veryfi}.
+
+\section{Implementation}\label{sec:impl}
+The prototype is a phone web app inside the Coca-Cola Experiences demo: a map of weekly Firsts, a 52-week passport, rewards, a social feed and a fraud console. \dnn{} runs in the browser: Web Audio decodes the clip at 44.1\,kHz; Algorithm~\ref{alg:psst} and the sound model's feature extraction (a JavaScript FFT and mel filterbank) run in the browser, and the 300-tree model (14,288 nodes, a 639\,KB JSON file) is evaluated there too; frames come from an HTML video element; the team's Teachable Machine model runs in TensorFlow.js and is loaded from its exported zip; Tesseract.js reads codes; Claude provides the vision-language fallback. A production version would be a native app with Core ML or TensorFlow Lite models and platform attestation.
+
+\paragraph{Functional tests.} In a headless browser, a synthetic clip with a 0.35\,s noise burst at 2.2\,s was detected at 2.2\,s, 35\,dB above the floor; a Teachable Machine-format model loaded from a zip and scored the key frames; and OCR read a printed code's best-before date, plant/line and time correctly. We also checked that the browser reproduces the Python model: on four ESC-50 clips, the largest relative difference in any of the 166 features was $6.4\times10^{-4}$ and the predicted probabilities matched to six decimal places. A clip built from a real ESC-50 can opening (a training clip, so a sanity check only) was flagged with $P=1.00$, while the synthetic noise burst, which is not a realistic can opening, was detected by the burst detector but scored $P\approx0$ by the model. These confirm that the pipeline runs end to end; accuracy on phone recordings remains to be measured.
+
+\section{Results: seal-break sound on ESC-50}\label{sec:results}
+\paragraph{Setup.} ESC-50 contains 2,000 five-second clips in 50 classes of 40 clips each, including \emph{Can opening} and hard negatives such as \emph{Pouring water}, \emph{Drinking, sipping} and \emph{Glass breaking}~\cite{esc50}. The task is can opening (40 positives) against all other classes (1,960 negatives). We use the dataset's five predefined folds, which keep clips from the same source recording together, and report out-of-fold predictions. The burst detector's thresholds were either fixed by hand (as first shipped in the app) or tuned on four folds and tested on the fifth. The same features feed a logistic regression and the gradient-boosted model.
+
+\begin{table}[t]
+\centering\small
+\caption{Can-opening detection on ESC-50, five-fold cross-validation. FPR: share of the 1,960 non-can clips falsely flagged. AP: average precision. GBDT is the \dnn{} sound model.}\label{tab:esc}
+\setlength{\tabcolsep}{3.5pt}
+\begin{tabular}{@{}lccccc@{}}
+\toprule
+Method & Prec. & Rec. & FPR & AUC & AP \\
+\midrule
+Burst, hand-set & .24 & .80 & 5.3\% & .882 & .34 \\
+Burst, robust floor & .25 & .75 & 4.6\% & .864 & .41 \\
+Burst, CV-tuned & .42 & .53 & 1.5\% & -- & -- \\
+Log-mel + log.\ reg. & .54 & .93 & 1.6\% & .996 & .83 \\
+\textbf{Log-mel + GBDT} & \textbf{.89} & \textbf{.83} & \textbf{0.2\%} & \textbf{.998} & \textbf{.92} \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+\begin{figure*}[t]
+\centering
+\includegraphics[width=0.68\textwidth]{esc_curves.pdf}\hfill
+\includegraphics[width=0.31\textwidth]{esc_fp.pdf}
+\caption{Left: ROC (log scale) and precision-recall curves on ESC-50, out-of-fold. Right: the six classes the burst detector most often confuses with a can opening, and the learned model's false-flag rate on the same clips.}\label{fig:esc}
+\end{figure*}
+
+\paragraph{Findings.} Table~\ref{tab:esc} and Figure~\ref{fig:esc} show three results. First, the hand-set burst detector catches 80\% of can openings but also flags 5.3\% of other sounds, mostly glass breaking (68\% of those clips), mouse clicks, water drops and pouring water; tuning its thresholds trades recall for precision but cannot separate these classes. Second, the learned model separates them: at a 0.5 threshold it found 33 of 40 can openings with 4 false alarms among 1,960 other clips, and glass breaking drops from 68\% to 7.5\%. Third, the logistic regression's AUC (.996) is close to the boosted model's, so the gain comes mostly from the log-mel features, while the trees add precision.
+
+\paragraph{What this does and does not show.} The results show that a can opening is acoustically distinctive and can be recognized by a model small enough to run in a phone browser. They do not yet show accuracy on phone recordings: ESC-50 clips come from varied field recordings, and phone microphones, rooms and bottles differ. The positive class has only 40 clips. In \dnn{} the sound is also never used alone; it is fused with the visual seal-break and the consumption cue, and its realistic negatives are speech and room noise rather than glass breaking. ESC-50 is licensed for non-commercial use, so a commercial model would be retrained on licensed and team-collected data.
+
+\section{Evaluation plan for the remaining modules}\label{sec:eval}
+\paragraph{Dataset.} We will collect a multi-package dataset with the team and volunteers: for each profile in Table~\ref{tab:tax}, genuine openings, empty or pre-opened packages, other brands, staged openings and spoken ``psst'' attempts, recorded on several phones in quiet and noisy rooms. Splits are by person, so no one appears in both training and test data.
+
+\paragraph{Public benchmarks.} Something-Something V2's \emph{Opening something} and \emph{Pretending to open something without actually opening it} clips as a proxy for staged openings, under its research licence~\cite{ssv2}.
+
+\paragraph{Metrics.} Per profile: false-reject rate on genuine clips, attack pass rate per attack type, area under the ROC curve of the risk score, and on-phone latency. A paid red team tests attacks not in the dataset.
+
+\paragraph{Targets.} Under 1\% false rejects and under 5\% attack pass rate for cans and carbonated bottles; looser targets for still bottles and snacks. These are goals, not results.
+
+\section{Limitations}
+\dnn{} proves a genuine sealed product was opened, not who consumes it. Still drinks lack a pressure release, so their profile relies more on vision and is weaker. The sound model has been trained only on cans, with 40 positive clips, and on field recordings rather than phone audio. Production codes are not unique per unit; per-unit codes printed at the filling line, which Coca-Cola already uses for refillable bottles~\cite{gs1coke}, would close that gap. A browser prototype cannot use platform attestation. Finally, product-use sound detection for rewards is covered by an existing patent~\cite{sonification}, so commercial use needs a freedom-to-operate review or a licence.
+
+\section{Conclusion}
+Loyalty programs reward what they can verify, and receipts no longer verify much. \dnn{} moves the proof to a moment that cannot be repeated, the breaking of a package's seal, and checks it with sound, vision, a consumption cue and the production code, all on the member's phone. Package profiles let one system cover cans, bottles and other sealed products. For a loyalty program, that means rewards that track real consumption, KPIs that fraud does not inflate, and a cheapest attack that is simply buying the product.
+
+\small
+\begin{thebibliography}{99}\setlength{\itemsep}{1pt}
+\bibitem{aiforge} AIForge-Doc: benchmark for AI-forged document tampering. arXiv:2602.20569, 2026.
+\bibitem{gpt4oreceipt} Y.~Zhang, S.~Ren et al. GPT4o-Receipt: a dataset and human study for AI-generated document forensics. arXiv:2603.11442, 2026.
+\bibitem{ibotta} LiveRamp partner directory: Ibotta. \url{https://partner-directory.liveramp.com/partners/ibotta}.
+\bibitem{appsflyer} AppsFlyer. Fetch Rewards customer story. \url{https://www.appsflyer.com/customers/fetch-rewards/}.
+\bibitem{fetch} Fetch. Fraud prevention, receipt processing and campaign measurement. \url{https://business.fetch.com}.
+\bibitem{wecheer} Wecheer. Snap \& Earn. \url{https://wecheer.io/snap-and-earn}.
+\bibitem{veryfi} Veryfi. Pricing. \url{https://veryfi.com/pricing}.
+\bibitem{finditagain} B.~Mart\'inez Torn\'es et al. Receipt dataset for document forgery detection. ICDAR 2023, pp.~454--469.
+\bibitem{sonification} Audio Analytic Ltd. Brand sonification. US Patent 11,321,732.
+\bibitem{openloyalty} Open Loyalty. AI Labs: Steve. \url{https://www.openloyalty.io/ai-labs/steve}.
+\bibitem{niantic} Niantic. Location verification through visual positioning. US Patent Application 2024/0396935.
+\bibitem{integrity} Google, Play Integrity API; Apple, App Attest. \url{https://developer.android.com/google/play/integrity}.
+\bibitem{c2pa} Google Security Blog. Pixel and Android C2PA Content Credentials, Sept.~2025.
+\bibitem{esc50} K.~J.~Piczak. ESC: dataset for environmental sound classification. ACM Multimedia, 2015. \url{https://github.com/karolpiczak/ESC-50} (CC BY-NC).
+\bibitem{tm} Google. Teachable Machine. \url{https://teachablemachine.withgoogle.com}.
+\bibitem{cokecode} The Coca-Cola Company. Reading the product code. \url{https://www.coca-cola.com/xe/en/about-us/contact-us}.
+\bibitem{pr2025} Global Indian / Canadian Immigrant. Canada's new permanent residents by country, 2025; IRCC data.
+\bibitem{sago} Google Canada. Diversifying growth: how to connect with newcomers to Canada today. Dec.~2023; SAGO Research, $n=1{,}006$.
+\bibitem{ccbcc} Coca-Cola Consolidated. FY2024 annual results.
+\bibitem{ssv2} R.~Goyal et al. The ``something something'' video database. ICCV 2017; v2 via Qualcomm.
+\bibitem{gs1coke} GS1. Coca-Cola's reusable, refillable bottles benefit from QR codes powered by GS1. Case study.
+\end{thebibliography}
+\end{document}

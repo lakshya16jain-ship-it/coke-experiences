@@ -1,0 +1,1315 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Coca-Cola Experiences BU111</title>
+<meta name="theme-color" content="#F40009">
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="apple-touch-icon" href="icons/apple-touch-icon.png">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-title" content="Firsts">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Barlow+Semi+Condensed:wght@600;700;800&display=swap">
+<style>
+/* VOICE: a shipped Coca-Cola consumer app. Confident, warm, fizzy, never cute.
+   IDEA: every screen opens on a flat field of Coke red, the way a can or a fridge door does; content sits on white below it.
+   PICTURE: real photography of first moments (onboarding, the week card); the live map is the working picture.
+   COLOUR and TYPE: Coke red #F40009 dominant on headers and actions, white, true black; Barlow Semi Condensed 800 for display moments only, the platform sans for everything you read or tap.
+   LAYOUT: iOS structure (tab bar, sheets, grouped lists). No eyebrows, no metric tiles, no card stacks. Not affiliated: no Coca-Cola logo, script, ribbon or bottle shape. */
+:root{color-scheme:light;--red:#F40009;--red-d:#C4000A;--ink:#000;--sec:#6B6B70;--ter:#A9A9AE;--bg:#F4F4F4;--cell:#fff;--sep:rgba(0,0,0,.12);--fill:rgba(0,0,0,.06);--green:#1E7F34;--blue:#0A66D1;--gold:#D89B12;--disp:"Barlow Semi Condensed",var(--f);--mute:var(--sec);--mist:var(--bg);
+ --f:-apple-system,BlinkMacSystemFont,"SF Pro Text","Segoe UI",Roboto,"Helvetica Neue",Arial,sans-serif;--mat:rgba(255,255,255,.86)}
+*{box-sizing:border-box;min-width:0;-webkit-tap-highlight-color:transparent}
+html,body{height:100%}
+body{margin:0;background:#E5E5EA;color:var(--ink);font:16px/1.4 var(--f);overflow:hidden;font-feature-settings:"tnum" 1;-webkit-font-smoothing:antialiased}
+button{font:inherit;color:inherit;border:0;background:none;cursor:pointer}
+button:focus-visible,input:focus-visible,textarea:focus-visible{outline:3px solid var(--blue);outline-offset:2px}
+h1,h2,h3{font-family:var(--f)}
+/* desktop stage */
+.stage{height:100%;display:flex;align-items:center;justify-content:center;gap:64px;padding:24px}
+.intro{max-width:340px}
+.intro h1{font-size:34px;line-height:1.1;margin:0 0 12px;font-weight:700;letter-spacing:-.01em}
+.intro p{margin:0 0 16px;font-size:16px;color:#3A3A3C}
+.intro ol{margin:0;padding-left:20px;font-size:15px;line-height:1.7;color:#3A3A3C}
+.intro small{display:block;margin-top:16px;color:var(--sec);font-size:13px}
+.phone{position:relative;width:390px;height:min(844px,calc(100vh - 48px));border-radius:52px;background:#0B0B0C;padding:10px;box-shadow:0 30px 60px -20px rgba(0,0,0,.35)}
+.screen{position:relative;width:100%;height:100%;border-radius:42px;overflow:hidden;background:var(--bg)}
+@media(max-width:820px){.intro{display:none}}
+@media(max-width:520px){.stage{padding:0}.phone{width:100%;height:100%;border-radius:0;padding:0;box-shadow:none}.screen{border-radius:0;padding-top:env(safe-area-inset-top)}}
+/* map + hud */
+#map{position:absolute;inset:0;width:100%;height:100%;touch-action:none;cursor:grab}
+.hud{position:absolute;left:12px;right:12px;top:calc(14px + env(safe-area-inset-top));display:flex;gap:6px;align-items:center;z-index:3}
+.pill{flex:none;display:flex;align-items:center;gap:6px;height:38px;padding:0 10px;border-radius:19px;background:var(--mat);-webkit-backdrop-filter:blur(20px) saturate(1.6);backdrop-filter:blur(20px) saturate(1.6);font-weight:600;font-size:15px;white-space:nowrap;box-shadow:0 1px 3px rgba(0,0,0,.12)}
+.pill svg{width:16px;height:16px}
+.pill.pts b{font-weight:700}.pill.pts span{color:var(--sec);font-weight:500}
+.coin{width:18px;height:18px;border-radius:50%;background:var(--red);box-shadow:inset 0 0 0 2px #fff,0 0 0 1px var(--red)}
+.sp{flex:1}
+.round{flex:none;width:38px;height:38px;border-radius:50%;background:var(--mat);-webkit-backdrop-filter:blur(20px) saturate(1.6);backdrop-filter:blur(20px) saturate(1.6);display:grid;place-items:center;box-shadow:0 1px 3px rgba(0,0,0,.12);color:var(--ink)}
+.round.on{background:var(--red);color:#fff}
+.round svg{width:20px;height:20px}
+.legend{position:absolute;left:12px;top:calc(62px + env(safe-area-inset-top));z-index:3;background:var(--mat);-webkit-backdrop-filter:blur(20px);backdrop-filter:blur(20px);border-radius:12px;padding:9px 11px;font-size:12px;display:none;box-shadow:0 1px 3px rgba(0,0,0,.12)}
+.legend.show{display:block}.legend b{font-weight:600;font-size:13px}.legend i{display:block;height:6px;width:130px;border-radius:3px;margin:6px 0 3px;background:linear-gradient(90deg,#FFD27A,#FF9500,#F40009,#8A0010)}
+.legend span{display:flex;justify-content:space-between;color:var(--sec)}
+/* place card for this week's First (Apple Maps style) */
+.week{position:absolute;left:10px;right:10px;bottom:94px;z-index:3;display:flex;align-items:center;gap:12px;text-align:left;background:var(--cell);border-radius:16px;padding:12px 14px;box-shadow:0 6px 24px rgba(0,0,0,.14)}
+.week .wk-ic{flex:none;width:44px;height:44px;border-radius:50%;background:var(--gold);display:grid;place-items:center}
+.week .wk-ic svg{width:22px;height:22px}
+.week .body{flex:1}
+.week small{display:block;color:var(--sec);font-size:13px}
+.week small.k{color:var(--red);font-weight:600}
+.week b.t{display:block;font-size:17px;font-weight:600;line-height:1.25}
+.week .chev{flex:none;color:var(--ter);width:14px;height:14px}
+.coach{position:absolute;z-index:4;left:50%;top:38%;transform:translate(-50%,-100%);background:rgba(28,28,30,.92);color:#fff;font-size:13px;padding:8px 12px;border-radius:10px;white-space:nowrap;pointer-events:none;transition:opacity .4s}
+.coach::after{content:"";position:absolute;left:50%;bottom:-6px;margin-left:-6px;border:6px solid transparent;border-bottom:0;border-top-color:rgba(28,28,30,.92)}
+/* tab bar */
+nav{position:absolute;left:0;right:0;bottom:0;height:82px;padding-bottom:calc(20px + env(safe-area-inset-bottom));background:rgba(249,249,249,.94);-webkit-backdrop-filter:blur(20px) saturate(1.8);backdrop-filter:blur(20px) saturate(1.8);display:grid;grid-template-columns:repeat(5,1fr);z-index:5;border-top:.5px solid rgba(0,0,0,.2)}
+nav button{display:flex;flex-direction:column;align-items:center;justify-content:center;gap:3px;font-size:10.5px;font-weight:500;color:#8E8E93}
+nav button svg{width:25px;height:25px}
+nav button[aria-current=page]{color:var(--red)}
+/* pages: grouped inset lists */
+.page{position:absolute;inset:0 0 82px;overflow-y:auto;background:var(--bg);padding:calc(54px + env(safe-area-inset-top)) 16px 32px;display:none;z-index:4}
+.page.show{display:block}
+.page h2{font-size:34px;line-height:1.15;font-weight:700;letter-spacing:.01em;margin:0 0 2px}
+.page .sub{color:var(--sec);margin:0 0 20px;font-size:15px}
+.card{background:var(--cell);border-radius:12px;padding:12px 16px;margin-bottom:22px}
+.card>b:first-child{display:block;font-size:17px;font-weight:600;margin:2px 0 4px}
+.big{font-size:34px;line-height:1.1;font-weight:700;color:var(--ink)}
+.bar{height:6px;border-radius:3px;background:var(--fill);overflow:hidden;margin:10px 0 6px}.bar i{display:block;height:100%;background:var(--red);border-radius:3px;transition:width .6s}
+.row{display:flex;align-items:center;gap:12px}
+.rw{display:flex;gap:12px;align-items:center;padding:11px 0;border-top:.5px solid var(--sep);font-size:16px}
+.card>.rw:first-child,.card>b:first-child+.rw{border-top:0}
+.rw b{display:block;font-weight:500}.rw small{color:var(--sec);font-size:13px}
+.cost{margin-left:auto;font-weight:500;white-space:nowrap;color:var(--sec)}
+.btn{display:inline-flex;align-items:center;justify-content:center;min-height:50px;padding:0 20px;border-radius:12px;background:var(--red);color:#fff;font-weight:600;font-size:17px;width:100%}
+.btn:active{opacity:.85}
+.btn.ghost{background:var(--fill);color:var(--red)}
+.btn.sm{min-height:32px;width:auto;padding:0 14px;font-size:15px;border-radius:16px}
+.btn[disabled]{background:var(--fill);color:var(--ter);cursor:not-allowed}
+.btn.sm[disabled]{background:var(--fill);color:var(--ter)}
+.card .btn.sm:not(.ghost):not([disabled]){background:var(--fill);color:var(--red)}
+/* grand prize */
+.prize{background:var(--red);color:#fff;border-radius:14px;padding:16px;margin-bottom:22px}
+.prize>small{display:block;font-size:13px;opacity:.85}
+.prize h3{font-size:22px;font-weight:700;margin:2px 0 6px}
+.prize p{margin:0;font-size:15px;opacity:.92}
+.prize .btn.sm{background:#fff;color:var(--red)}
+.prize .btn.sm[disabled]{background:rgba(255,255,255,.25);color:rgba(255,255,255,.75)}
+.prize .fine{display:block;font-size:11.5px;opacity:.75;margin-top:12px}
+/* passport badges */
+.grid{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:16px 8px;background:var(--cell);border-radius:12px;padding:16px 10px;margin-bottom:22px}
+.stamp{display:flex;flex-direction:column;align-items:center;text-align:center;font-size:11px;line-height:1.2;color:var(--sec)}
+.stamp b{width:50px;height:50px;border-radius:50%;display:grid;place-items:center;background:var(--fill);color:var(--ter);font-size:17px;font-weight:600;margin-bottom:6px}
+.stamp.done{color:var(--ink)}
+.stamp.done b{background:var(--red);color:#fff}
+.stamp.now{color:var(--ink);font-weight:600}
+.stamp.now b{background:#fff;color:var(--red);box-shadow:inset 0 0 0 2.5px var(--red)}
+.season{font-size:20px;font-weight:700;margin:0 0 8px 4px}
+/* switches */
+.toggle{margin-left:auto;width:51px;height:31px;border-radius:16px;background:#E9E9EA;position:relative;flex:none;transition:background .2s}
+.toggle::after{content:"";position:absolute;left:2px;top:2px;width:27px;height:27px;border-radius:50%;background:#fff;transition:left .2s;box-shadow:0 3px 8px rgba(0,0,0,.15),0 1px 1px rgba(0,0,0,.16)}
+.toggle[aria-checked=true]{background:#34C759}.toggle[aria-checked=true]::after{left:22px}
+.toggle[aria-disabled=true]{opacity:.5;cursor:default}
+.ok{color:var(--green)}
+small.ok{color:var(--green)}
+/* sheet */
+.scrim{position:absolute;inset:0;background:rgba(0,0,0,.3);z-index:8;opacity:0;pointer-events:none;transition:opacity .25s}
+.scrim.show{opacity:1;pointer-events:auto}
+.sheet{position:absolute;left:0;right:0;bottom:0;z-index:9;background:var(--cell);border-radius:14px 14px 0 0;padding:8px 20px calc(24px + env(safe-area-inset-bottom));transform:translateY(105%);transition:transform .35s cubic-bezier(.2,.9,.25,1);max-height:88%;overflow-y:auto}
+.sheet.show{transform:none}
+.grab{width:36px;height:5px;border-radius:3px;background:#D1D1D6;margin:0 auto 14px}
+.tag{display:block;font-size:13px;font-weight:600;color:var(--red)}
+.tag.gold{color:#A86F00}.tag.purple{color:var(--blue)}
+.sheet h3{font-size:22px;line-height:1.2;font-weight:700;margin:2px 0 4px}
+.facts{display:flex;gap:16px;margin:12px 0 14px;color:var(--sec);font-size:15px;flex-wrap:wrap}
+.facts b{color:var(--ink);font-weight:600}
+.sheet .btn.ghost{margin-top:10px}
+/* camera flow */
+.flow{position:absolute;inset:0;z-index:12;background:#000;color:#fff;display:none;flex-direction:column}
+.flow.show{display:flex}
+.flow header{display:flex;align-items:center;gap:12px;padding:calc(16px + env(safe-area-inset-top)) 16px 10px}
+.flow header b{flex:1;font-size:17px;font-weight:600;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;text-align:center}
+.flow .round{background:rgba(255,255,255,.16);color:#fff;box-shadow:none;-webkit-backdrop-filter:none;backdrop-filter:none}
+.dots{display:flex;gap:5px;width:40px;justify-content:flex-end;flex-wrap:wrap}.dots i{width:5px;height:5px;border-radius:50%;background:rgba(255,255,255,.3)}.dots i.on{background:#fff}
+.view{flex:1;margin:6px 12px;border-radius:16px;overflow:hidden;position:relative;background:#1C1C1E;display:flex;align-items:center;justify-content:center}
+.view img{width:100%;height:100%;object-fit:cover}
+.frame{position:absolute;inset:18px;border-radius:14px;pointer-events:none;border:2px solid rgba(255,255,255,.55)}
+.scan{position:absolute;left:0;right:0;height:2px;background:#fff;box-shadow:0 0 12px #fff;top:0;animation:scan 1.4s ease-in-out infinite alternate}
+.actions{padding:12px 16px calc(18px + env(safe-area-inset-bottom));display:grid;gap:10px}
+.flow .btn.ghost{background:rgba(255,255,255,.14);color:#fff}
+.flow .btn[disabled]{background:rgba(255,255,255,.12);color:rgba(255,255,255,.4)}
+.checks{list-style:none;padding:0;margin:0;width:86%}
+.checks li{display:flex;gap:12px;align-items:flex-start;padding:11px 0;border-bottom:.5px solid rgba(255,255,255,.15);opacity:.4;transition:opacity .3s}
+.checks li.ok2,.checks li.bad{opacity:1}
+.checks li .c{width:22px;height:22px;border-radius:50%;border:2px solid rgba(255,255,255,.4);display:grid;place-items:center;flex:none;margin-top:1px}
+.checks li.ok2 .c{background:#30D158;border-color:#30D158}
+.checks li.bad .c{background:#FF9F0A;border-color:#FF9F0A}
+.checks li .why{display:block;font-size:13px;color:rgba(235,235,245,.6);margin-top:2px}
+.note{width:86%;font-size:13px;color:rgba(235,235,245,.6)}
+.win{text-align:center;padding:20px}
+.win .big{color:#fff;font-size:64px}
+.bub{position:absolute;border-radius:50%;border:1.5px solid rgba(255,255,255,.35);bottom:-40px;animation:rise linear forwards}
+.prog{width:86%;height:4px;border-radius:2px;background:rgba(255,255,255,.18);overflow:hidden}.prog i{display:block;height:100%;width:0;background:#fff;transition:width .2s}
+.ocr{width:100%;height:100%;overflow-y:auto;padding:18px;font-size:14px;line-height:1.5;color:#E5E5EA}
+.ocr mark{background:#30D158;color:#000;border-radius:3px;padding:0 2px}
+.ocr .lbl{font-weight:600;font-size:13px;color:rgba(235,235,245,.6);margin:12px 0 4px}
+.thumb{width:100%;height:100%;object-fit:cover}
+.flow textarea{background:#1C1C1E;border-color:#38383A;color:#fff}
+/* toast */
+.toast{position:absolute;left:50%;top:calc(64px + env(safe-area-inset-top));transform:translateX(-50%) translateY(-10px);background:rgba(28,28,30,.94);color:#fff;padding:10px 16px;border-radius:20px;font-size:14px;font-weight:500;z-index:20;opacity:0;transition:.3s;pointer-events:none;white-space:nowrap}
+.toast.show{opacity:1;transform:translateX(-50%)}
+/* onboarding */
+.onb{position:absolute;inset:0;z-index:15;background:var(--red);color:#fff;display:flex;flex-direction:column;justify-content:flex-end;padding:28px 24px calc(30px + env(safe-area-inset-bottom));overflow:hidden}
+.onb.photo{background:linear-gradient(180deg,rgba(0,0,0,0) 35%,rgba(0,0,0,.78) 78%),url(moment.jpg) center/cover #333}
+.onb h2{font-size:34px;line-height:1.12;font-weight:700;margin:0 0 10px}
+.onb p{margin:0 0 22px;font-size:17px;opacity:.92;max-width:32ch}
+.onb .btn{background:#fff;color:var(--red)}
+.onb.photo .btn{background:var(--red);color:#fff}
+.onb .logo{position:absolute;top:calc(56px + env(safe-area-inset-top));left:24px;font-size:17px;font-weight:700}
+.onb .hero{display:none}
+.code{display:flex;gap:8px;margin:6px 0 18px}.code span{flex:1;height:52px;border-radius:10px;background:rgba(255,255,255,.18);display:grid;place-items:center;font-size:24px;font-weight:600}
+.onb label{font-size:13px;opacity:.85}
+.field{background:rgba(255,255,255,.18);border-radius:10px;padding:14px;font-size:17px;margin:6px 0 14px}
+.qr{width:180px;height:180px;margin:12px auto;display:grid;grid-template-columns:repeat(21,1fr);background:#fff;padding:10px;border-radius:12px}
+.qr i{background:#fff}.qr i.k{background:#000}
+/* feed */
+.seg{display:flex;background:rgba(118,118,128,.12);border-radius:9px;padding:2px;margin:0 0 16px}
+.seg button{flex:1;min-height:32px;border-radius:7px;font-weight:500;font-size:14px;color:var(--ink)}
+.seg button[aria-pressed=true]{background:#fff;font-weight:600;box-shadow:0 3px 8px rgba(0,0,0,.12),0 3px 1px rgba(0,0,0,.04)}
+.post{background:var(--cell);border-radius:12px;overflow:hidden;margin-bottom:16px}
+.post .hd{display:flex;align-items:center;gap:10px;padding:10px 12px}
+.av{width:36px;height:36px;border-radius:50%;background:linear-gradient(#A5ABB6,#858A94);color:#fff;display:grid;place-items:center;font-size:14px;font-weight:600;flex:none}
+.post .hd b{display:block;line-height:1.2;font-weight:600;font-size:15px}.post .hd small{color:var(--sec);font-size:13px}
+.post img{display:block;width:100%;aspect-ratio:4/5;object-fit:cover;background:#E5E5EA}
+.post .cap{padding:10px 12px 2px;font-size:15px}
+.post .ft{display:flex;gap:2px;padding:2px 4px 6px}
+.post .ft button{display:flex;align-items:center;gap:6px;min-height:40px;padding:0 8px;border-radius:8px;font-weight:500;font-size:15px;color:var(--ink)}
+.post .ft button[aria-pressed=true]{color:var(--red)}
+.post .ft svg{width:22px;height:22px}
+.wkchip{font-size:13px;color:var(--sec);white-space:nowrap}
+.sample{font-size:12px;color:var(--sec);margin-top:4px}
+.lb .rw{padding:10px 0}.lb .n{width:22px;font-weight:600;color:var(--sec);text-align:center}
+.lb .me b{color:var(--red)}
+.empty{text-align:center;color:var(--sec);padding:30px 10px;font-size:15px}
+.cmt{padding:9px 0;border-top:.5px solid var(--sep)}.cmt b{margin-right:6px;font-weight:600}
+.inrow{display:flex;gap:8px;margin-top:8px;align-items:center}
+.inrow input,textarea{flex:1;font:17px var(--f);border:0;border-radius:10px;padding:11px 12px;background:var(--fill);color:var(--ink);width:100%}
+textarea{resize:none}
+/* events */
+.ev{display:flex;width:100%;text-align:left;gap:14px;align-items:flex-start;background:var(--cell);border-radius:12px;padding:12px 14px;margin-bottom:10px}
+.ev .stub{flex:none;width:44px;text-align:center;padding-top:1px}
+.ev .stub small{display:block;font-size:12px;font-weight:600;color:var(--red)}
+.ev .stub b{display:block;font-size:26px;line-height:1.05;font-weight:400}
+.ev.live .stub b{font-size:15px;font-weight:600;color:var(--red);margin-top:4px}
+.ev .body{flex:1}
+.ev .body b{display:block;font-size:17px;font-weight:600;line-height:1.25;margin-bottom:1px}
+.ev .body small{display:block;color:var(--sec);font-size:14px}
+.ev .meta{display:flex;align-items:center;gap:8px;margin-top:8px;font-size:13px;color:var(--sec);flex-wrap:wrap}
+.capbar{flex:none;width:64px;height:4px;border-radius:2px;background:var(--fill);overflow:hidden}.capbar i{display:block;height:100%;background:var(--ink)}
+.live-b{display:inline-flex;align-items:center;gap:6px;font-weight:600;color:var(--red)}
+.live-b::before{content:"";width:7px;height:7px;border-radius:50%;background:var(--red);animation:blink 1.2s infinite}
+.mine-b{font-weight:600;color:var(--green)}
+.avs{display:inline-flex}.avs .av{width:22px;height:22px;font-size:9px;border:1.5px solid #fff;margin-left:-6px}.avs .av:first-child{margin-left:0}
+/* squads */
+.squad{background:var(--cell);border-radius:12px;padding:14px 16px;margin-bottom:22px}
+.sqhd{display:flex;justify-content:space-between;align-items:flex-start;gap:12px;margin-bottom:4px}
+.sqhd small{display:block;color:var(--sec);font-size:13px}
+.sqhd b.wide{display:block;font-size:22px;font-weight:700;line-height:1.2}
+.sqcode{text-align:right;flex:none}.sqcode b{font-size:17px;font-weight:600;color:var(--red);letter-spacing:.04em}
+.squad>small{color:var(--sec)!important;font-size:13px}
+.sqstats{display:grid;grid-template-columns:repeat(3,1fr);gap:8px;margin-top:12px;padding-top:12px;border-top:.5px solid var(--sep);font-size:12px;color:var(--sec)}
+.sqstats b{display:block;color:var(--ink);font-size:17px;font-weight:600}
+.lbl{display:block;font-size:13px;color:var(--sec);margin:12px 0 0}
+.chips{display:flex;gap:8px;margin:-6px 0 14px;flex-wrap:wrap}
+.chips button{border-radius:16px;padding:0 12px;min-height:30px;font-weight:500;font-size:14px;color:var(--ink);background:var(--fill)}
+.chips button[aria-pressed=true]{background:var(--ink);color:#fff}
+.fr{flex:none;font-size:15px;font-weight:600;color:var(--red);padding:0 4px;min-height:30px;margin-right:6px}
+.fr[aria-pressed=true]{color:var(--sec);font-weight:500}
+.post .hd .wkchip{margin-left:0}
+@keyframes blink{50%{opacity:.25}}
+@keyframes scan{to{top:calc(100% - 2px)}}
+@keyframes rise{to{transform:translateY(-900px);opacity:0}}
+@media(prefers-reduced-motion:reduce){*{animation:none!important;transition:none!important}}
+
+/* ---------- v5: Coca-Cola style ---------- */
+::selection{background:rgba(244,0,9,.22)}
+input,textarea{caret-color:var(--red)}
+.page,.sheet,.ocr{scrollbar-width:none}.page::-webkit-scrollbar,.sheet::-webkit-scrollbar{display:none}
+.intro h1{font:800 44px/1 var(--disp);letter-spacing:-.01em;color:var(--red)}
+/* red header field on every top-level screen */
+.page{padding:0 16px 32px}
+.ph{background:var(--red);color:#fff;margin:0 -16px 20px;padding:calc(58px + env(safe-area-inset-top)) 20px 20px}
+.ph h2{font:800 40px/1 var(--disp);letter-spacing:-.005em;margin:0;color:#fff}
+.ph p{margin:6px 0 0;font-size:16px;color:rgba(255,255,255,.88);max-width:34ch}
+.ph .seg{margin:16px 0 0;background:rgba(0,0,0,.2)}
+.ph .seg button{color:#fff}
+.ph .seg button[aria-pressed=true]{background:#fff;color:var(--red);box-shadow:0 2px 6px rgba(0,0,0,.18)}
+.ph .row{align-items:flex-end}
+.ph .btn.sm.ghost{background:rgba(255,255,255,.2);color:#fff}
+.card>b:first-child,.season,.sect{font:700 22px/1.1 var(--disp);letter-spacing:.005em}
+.sect{display:block;margin:4px 0 10px 2px}
+.season{margin:4px 0 10px 2px}
+.card>b:first-child{font-size:20px;margin:4px 0 6px}
+/* map HUD */
+.pill.pts{background:var(--red);color:#fff;-webkit-backdrop-filter:none;backdrop-filter:none}
+.pill.pts span{color:rgba(255,255,255,.85)}
+.coin{display:none}
+.round.on{background:#000;color:#fff}
+/* place card with a photo */
+.week{padding:10px;gap:12px}
+.week .wk-ph{flex:none;width:64px;height:64px;border-radius:10px;background:url(moment.jpg) center 22%/cover #ccc}
+.week b.t{font:800 22px/1.05 var(--disp);margin-bottom:3px}
+.week small{font-size:14px}
+.week .pts{color:var(--red);font-weight:600}
+/* sheets: title first, type and place under it */
+#sheetBody{display:flex;flex-direction:column}
+#sheetBody>h3{order:-2}
+#sheetBody>.tag{order:-1;color:var(--sec);font-weight:500;font-size:15px}
+.sheet h3{font:800 28px/1.05 var(--disp);margin:4px 0 4px}
+/* lists instead of card stacks */
+.list{background:var(--cell);border-radius:12px;margin-bottom:22px;overflow:hidden}
+.list .ev{background:none;border-radius:0;margin:0;padding:13px 16px;border-top:.5px solid var(--sep)}
+.list .ev:first-child{border-top:0}
+.ev .stub b{font:700 28px/1 var(--disp)}
+.ev .stub small{font-size:13px}
+.ev.live .stub b{font:800 17px/1 var(--disp)}
+/* feed: posts run edge to edge like a real feed */
+.post{border-radius:0;margin:0 -16px 10px}
+.post .hd .wkchip{margin-left:6px}
+.sample{color:var(--sec)}
+/* squad: no labels above names */
+.sqhd b.wide{font:800 28px/1.05 var(--disp)}
+.sqcode{align-self:center;background:var(--fill);border-radius:8px;padding:6px 10px}
+.sqcode b{font:700 17px var(--f);letter-spacing:.06em}
+/* prize */
+.prize h3{font:800 30px/1.02 var(--disp);margin:0 0 6px}
+.prize .when{display:block;font-size:14px;color:rgba(255,255,255,.85);margin-bottom:8px}
+/* passport */
+.stamp b{font:700 20px var(--disp)}
+/* onboarding */
+.onb h2{font:800 46px/.98 var(--disp);letter-spacing:-.005em}
+.onb .logo{font:800 20px var(--disp)}
+.win .big{font:800 88px/1 var(--disp)}
+.flow header b{font:700 19px var(--disp)}
+/* dark appearance */
+@media (prefers-color-scheme:dark){:root:not([data-theme=light]){--ink:#fff;--sec:rgba(235,235,245,.62);--ter:rgba(235,235,245,.32);--bg:#000;--cell:#1C1C1E;--sep:rgba(255,255,255,.14);--fill:rgba(255,255,255,.1);--mat:rgba(30,30,30,.82);--green:#30D158;color-scheme:dark}}
+:root[data-theme=dark]{--ink:#fff;--sec:rgba(235,235,245,.62);--ter:rgba(235,235,245,.32);--bg:#000;--cell:#1C1C1E;--sep:rgba(255,255,255,.14);--fill:rgba(255,255,255,.1);--mat:rgba(30,30,30,.82);--green:#30D158;color-scheme:dark}
+:root[data-theme=dark] body{background:#111}
+:root[data-theme=dark] nav{background:rgba(22,22,22,.94);border-top-color:rgba(255,255,255,.12)}
+:root[data-theme=dark] .seg button[aria-pressed=true]:not(.ph *){background:#636366}
+:root[data-theme=dark] .toggle{background:#39393D}
+:root[data-theme=dark] .grab{background:#48484A}
+:root[data-theme=dark] .intro p,:root[data-theme=dark] .intro ol{color:#D1D1D6}
+@media (prefers-color-scheme:dark){:root:not([data-theme=light]) body{background:#111}:root:not([data-theme=light]) nav{background:rgba(22,22,22,.94);border-top-color:rgba(255,255,255,.12)}:root:not([data-theme=light]) .toggle{background:#39393D}:root:not([data-theme=light]) .intro p,:root:not([data-theme=light]) .intro ol{color:#D1D1D6}}
+
+/* home: the map opens under a Coke-red bar with the name set large */
+.home{position:absolute;left:0;right:0;top:0;z-index:3;display:block;background:var(--red);color:#fff;padding:calc(48px + env(safe-area-inset-top)) 14px 14px 18px;box-shadow:0 2px 10px rgba(0,0,0,.18)}
+.brand b{display:block;font:800 32px/1 var(--disp);letter-spacing:-.01em;white-space:nowrap}
+.hrow{display:flex;align-items:center;gap:6px;margin-top:10px}
+.hrow .where{font-size:15px;color:rgba(255,255,255,.9)}
+.brand span{display:block;font-size:14px;color:rgba(255,255,255,.88);margin-top:4px}
+.home .pill{background:rgba(255,255,255,.18);color:#fff;box-shadow:none;-webkit-backdrop-filter:none;backdrop-filter:none;height:34px}
+.home .pill span{color:rgba(255,255,255,.85)!important}
+.home .pill.pts{background:#fff;color:var(--red)}
+.home .pill.pts span{color:var(--red)!important;opacity:.75}
+.tools{position:absolute;right:12px;top:calc(150px + env(safe-area-inset-top));z-index:3;display:flex;flex-direction:column;gap:8px}
+.tools .round{width:44px;height:44px}
+.legend{top:calc(150px + env(safe-area-inset-top))}
+.toast{top:calc(140px + env(safe-area-inset-top))}
+
+/* DrinkNN live camera */
+#lv{position:absolute;inset:0;width:100%;height:100%;object-fit:cover;background:#000}
+.live{position:absolute;inset:0;display:flex;flex-direction:column;padding:14px;pointer-events:none}
+.lv-top{display:flex;gap:6px;align-items:center}
+.lv-rec,.lv-chip{display:inline-flex;align-items:center;gap:6px;height:30px;padding:0 11px;border-radius:15px;background:rgba(0,0,0,.55);color:#fff;font-size:13px;font-weight:600;-webkit-backdrop-filter:blur(10px);backdrop-filter:blur(10px)}
+.lv-rec i{width:9px;height:9px;border-radius:50%;background:var(--red);animation:blink 1s infinite}
+.lv-chip.ok{background:#30D158;color:#000}
+.lv-bar{height:4px;border-radius:2px;background:rgba(255,255,255,.25);margin-top:10px;overflow:hidden}.lv-bar i{display:block;height:100%;width:0;background:#fff}
+.lv-say{align-self:center;text-align:center;background:rgba(0,0,0,.6);color:#fff;font:700 20px/1.2 var(--disp);padding:10px 16px;border-radius:14px;max-width:90%;-webkit-backdrop-filter:blur(10px);backdrop-filter:blur(10px)}
+.lv-say:empty{display:none}
+.lv-steps{display:flex;gap:6px;justify-content:center;margin-top:10px}
+.lv-steps span{font-size:12px;font-weight:600;color:#fff;background:rgba(0,0,0,.45);border-radius:10px;padding:4px 10px}
+.lv-steps span.on{background:#fff;color:#000}.lv-steps span.ok{background:#30D158;color:#000}
+</style>
+<script src="firebase-config.js"></script>
+</head>
+<body>
+<div class="stage">
+  <div class="intro">
+    <h1>Coca-Cola Experiences</h1>
+    <p>BU111 Live Case #6 app prototype. Gen Z newcomers from India walk to a new Canadian First each week, share it over a Coke and earn points toward a trip home to India.</p>
+    <ol>
+      <li>Verify your phone, then tap the gold star.</li>
+      <li><b>Walk there</b>, then <b>Check in</b>.</li>
+      <li>Snap a photo: Claude checks it really is this week’s First.</li>
+      <li>DrinkNN: film yourself opening and pouring a sealed Coke. Our CNN and the “psst” detector verify it.</li>
+      <li>Post to the Feed, cheer friends, climb the leaderboard.</li>
+    </ol>
+    <small>Prototype with sample map and sample posts. Not affiliated with The Coca-Cola Company.</small>
+  </div>
+  <div class="phone"><div class="screen" id="scr">
+    <canvas id="map" aria-label="Map of nearby Experiences, Coke Spots and hot spots"></canvas>
+    <header class="home">
+      <div class="brand"><b>Coca-Cola Experiences</b></div>
+      <div class="hrow"><span class="where">Brampton, week 12</span><span class="sp"></span>
+      <div class="pill pts" title="Your points"><span class="coin"></span><b id="pts">0</b><span>pts</span></div>
+      <div class="pill" title="Weeks in a row" aria-label="Streak in weeks"><svg viewBox="0 0 24 24" fill="#FF9500"><path d="M12 2c1 4 6 6 6 12a6 6 0 0 1-12 0c0-3 2-5 3-6 0 2 1 3 2 3 0-3-1-6 1-9z"/></svg><b id="streak">4</b><span style="color:var(--sec);font-weight:500">wks</span></div>
+      </div>
+    </header>
+    <div class="tools">
+      <button class="round" id="evBtn" aria-label="Events near you"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><rect x="3" y="5" width="18" height="16" rx="3"/><path d="M3 10h18M8 3v4M16 3v4"/><circle cx="12" cy="15.5" r="1.6" fill="currentColor"/></svg></button>
+      <button class="round" id="heatBtn" aria-pressed="false" aria-label="Show hot spots"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><circle cx="12" cy="12" r="3"/><circle cx="12" cy="12" r="7" opacity=".6"/><circle cx="12" cy="12" r="10.5" opacity=".3"/></svg></button>
+      <button class="round" id="meBtn" aria-label="Centre on me"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><path d="M12 2v4M12 18v4M2 12h4M18 12h4"/><circle cx="12" cy="12" r="5"/></svg></button>
+    </div>
+    <div class="legend" id="legend"><b>Hot spots this week</b><i></i><span><small>quiet</small><small>busy</small></span><small style="color:var(--mute)">Anonymous, grouped check-ins</small></div>
+    <div class="coach" id="coach">Walk to the gold star to start this week’s First</div>
+    <button class="week" id="weekCard" aria-label="This week’s First: First snowfall walk, Gage Park"><span class="wk-ph" aria-hidden="true"></span><span class="body"><b class="t">First snowfall walk</b><small>Week 12, Gage Park, Brampton</small><small><span class="pts">+100 pts</span>, ends Sunday</small></span><svg class="chev" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3"><path d="M9 5l7 7-7 7"/></svg></button>
+
+    <section class="page" id="pg-feed" aria-label="Feed"></section>
+    <section class="page" id="pg-passport" aria-label="Passport"></section>
+    <section class="page" id="pg-rewards" aria-label="Rewards"></section>
+    <section class="page" id="pg-me" aria-label="Profile"></section>
+    <section class="page" id="pg-events" aria-label="Events"></section>
+    <section class="page" id="pg-fraud" aria-label="Fraud console"></section>
+
+    <nav aria-label="Main">
+      <button data-tab="map" aria-current="page"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><path d="M9 4 3 6v14l6-2 6 2 6-2V4l-6 2-6-2zM9 4v14M15 6v14"/></svg>Map</button>
+      <button data-tab="feed"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><rect x="3" y="3" width="18" height="18" rx="4"/><circle cx="9" cy="9" r="2"/><path d="m21 15-5-5-9 11"/></svg>Feed</button>
+      <button data-tab="passport"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><rect x="5" y="3" width="14" height="18" rx="2"/><circle cx="12" cy="11" r="3"/><path d="M9 17h6"/></svg>Passport</button>
+      <button data-tab="rewards"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><rect x="3" y="8" width="18" height="13" rx="2"/><path d="M12 8v13M3 12h18M12 8c-2-4-6-4-6-1s4 1 6 1c2 0 6 2 6-1s-4-3-6 1z"/></svg>Rewards</button>
+      <button data-tab="me"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><circle cx="12" cy="8" r="4"/><path d="M4 21c1-4 4-6 8-6s7 2 8 6"/></svg>Me</button>
+    </nav>
+
+    <div class="scrim" id="scrim"></div>
+    <div class="sheet" id="sheet" role="dialog" aria-modal="true" aria-labelledby="shT"><div class="grab"></div><div id="sheetBody"></div></div>
+
+    <div class="flow" id="flow" role="dialog" aria-modal="true" aria-labelledby="flowT">
+      <header><button class="round" id="flowX" aria-label="Close"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><path d="M6 6l12 12M18 6 6 18"/></svg></button><b id="flowT">Check in</b><div class="dots" id="dots"></div></header>
+      <div class="view" id="view"></div>
+      <div class="actions" id="acts"></div>
+    </div>
+
+    <div class="onb" id="onb"></div>
+    <div class="toast" id="toast" role="status"></div>
+    <input type="file" id="file" accept="image/*" hidden>
+  </div></div>
+</div>
+<script>
+{
+const $=s=>document.querySelector(s), scr=$('#scr');
+const esc=v=>String(v??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+const ICON={check:'<svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="#fff" stroke-width="3"><path d="M5 12l5 5 9-10"/></svg>',
+ warn:'<svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="#fff" stroke-width="3"><path d="M12 7v6M12 17v.5"/></svg>',
+ cheers:'<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M7 3h5l-1 9H8zM13 5h5l-1 9h-3"/><path d="M9.5 12v6M15.5 14v5M7 21h5M13 21h5"/></svg>',
+ cheersOn:'<svg viewBox="0 0 24 24" fill="currentColor" stroke="currentColor" stroke-width="2"><path d="M7 3h5l-1 9H8zM13 5h5l-1 9h-3"/><path d="M9.5 12v6M15.5 14v5M7 21h5M13 21h5" fill="none"/></svg>',
+ cmt:'<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M4 5h16v11H9l-5 4z"/></svg>'};
+// ---------- state ----------
+const DEF={pts:1240,done:11,week:12,streak:4,weekDone:false,spots:[],heat:false,onb:true,share:true,entries:0,receipts:[],myPosts:[],invites:0,aiOk:true,board:true,coarse:true,family:false,squad:'',friends:[],rsvp:[],doorIn:[],togetherWk:0,squadOnly:false,sqPts:true,nudgeOk:true,rsvpVis:true,liveVis:true};
+let S;try{S=Object.assign({},DEF,JSON.parse(localStorage.getItem('cce2')||'{}'))}catch(e){S={...DEF}}
+const save=()=>{try{localStorage.setItem('cce2',JSON.stringify(S))}catch(e){}syncPlayer()};
+const toast=m=>{const t=$('#toast');t.textContent=m;t.classList.add('show');clearTimeout(toast.t);toast.t=setTimeout(()=>t.classList.remove('show'),2400)};
+const fmt=n=>Number(n).toLocaleString('en-CA');
+function hud(){$('#pts').textContent=fmt(S.pts);$('#streak').textContent=S.streak}
+const abs=p=>new URL(p,location.href).href;
+const ago=ts=>{const m=Math.round((Date.now()-ts)/60000);return m<1?'just now':m<60?m+' min ago':m<1440?Math.round(m/60)+' h ago':Math.round(m/1440)+' d ago'};
+
+// ---------- platform capabilities (each may be null) ----------
+const CAP={db:null,user:null,sample:null,assets:null,dl:null,me:null,imgs:false};
+const use=n=>(window.claude&&claude.use)?claude.use(n).catch(()=>null):Promise.resolve(null);
+
+const FIRSTS=[['Fall',['Desi grocery run','Butter chicken poutine','Gerrard India Bazaar','Fall colours hike','Apple picking','Garba night','Dussehra mela','Halloween','Diwali in Canada','Desi hockey night','Desi street-food crawl','First snowfall walk','Langar at a gurdwara']],
+['Winter',['Skate to Bollywood','Bollywood movie night','Christmas, desi style','New Year’s countdown','Tobogganing','Lohri and Sankranti','Indoor cricket','Republic Day brunch','Live hockey game','Chaat and the big game','Family Day call home','Bhangra class','Sangeet night']],
+['Spring',['Eid night market','Dosa brunch','Holi colours','IPL opening night','Ugadi and Gudi Padwa','Vaisakhi parade','Sugar shack','Cricket in the park','Cook Maa’s recipe','Bike share ride','Grow a desi garden','Victoria Day fireworks','IPL final party']],
+['Summer',['Mango season','Patio chai night','Beach day','Canada Day in a kurta','Campfire chai','Niagara Falls','Chai and pakora picnic','Desi summer mela','Carnival','India Day parade','Rakhi with new family','Janmashtami','One Year Canadian']]];
+
+// ---------- world ----------
+const WW=2000,WH=2400,MPP=5; // metres per world px
+const AV={x:1010,y:1300};let tgt=null;
+const ROADS={ns:[[300,'McLaughlin Rd'],[700,'Main St'],[1000,'Kennedy Rd'],[1400,'Bramalea Rd'],[1800,'Dixie Rd']],ew:[[300,'Bovaird Dr'],[900,'Williams Pkwy'],[1400,'Queen St'],[2100,'Steeles Ave']]};
+const PINS=[
+ {id:'exp',type:'exp',x:760,y:1470,name:'First snowfall walk',where:'Gage Park, downtown Brampton',pts:100,what:'Walk the park in the snow with someone else who’s new. Snap the moment, then open a Coke on camera so DrinkNN can verify it.'},
+ {id:'s1',type:'spot',x:1090,y:1240,name:'Desi grocer',where:'Kennedy Rd at Queen St',pts:20,what:'Coke Spot partner. Buy a Coca-Cola here and show your code at the till for bonus points.'},
+ {id:'s2',type:'spot',x:1560,y:1640,name:'Food court',where:'Bramalea City Centre',pts:20,what:'Coke Spot partner. Butter chicken poutine combo comes with a Coke Zero Sugar.'},
+ {id:'s3',type:'spot',x:520,y:1150,name:'Corner store',where:'McLaughlin Rd area',pts:20,what:'Coke Spot partner. Buy a Coca-Cola here and show your code at the till for bonus points.'},
+ {id:'s4',type:'spot',x:1240,y:1860,name:'Cinema',where:'Steeles Ave area',pts:20,what:'Coke Spot partner. Bollywood night every Thursday.'},
+ {id:'s5',type:'spot',x:890,y:1720,name:'Shawarma & poutine',where:'Main St south',pts:20,what:'Coke Spot partner. Buy a Coca-Cola here and show your code at the till for bonus points.'},
+ {id:'h1',type:'hub',x:1480,y:1180,name:'Cricket watch party',where:'Chinguacousy Park community room',pts:50,when:'Sat 7:00 pm',going:38,what:'Same match, same Coke. Big screen, chai and cold drinks. Check in on the night for +50.'},
+ {id:'h2',type:'hub',x:820,y:1380,name:'Bhangra skate night',where:'Gage Park rink',pts:50,when:'Fri 8:00 pm',going:61,what:'Skates to borrow, music on, first-timers welcome. Check in on the night for +50.'},
+ {id:'h3',type:'hub',x:1180,y:1540,name:'Desi Friendsgiving',where:'Springdale library hall',pts:50,what:''},
+ {id:'h4',type:'hub',x:1660,y:1450,name:'Jobs and chai night',where:'Bramalea City Centre, community room',pts:50,what:''}];
+const HEAT=[[760,1460,1],[700,1400,.8],[1560,1640,.95],[1480,1180,.85],[1090,1240,.7],[890,1720,.5],[1240,1860,.55],[520,1150,.35],[1750,720,.4],[1200,1450,.3],[600,1650,.3],[1350,1000,.25]];
+
+// ---------- map render ----------
+// map palette follows light or dark appearance
+const MAPL={land:'#F3F1EC',water:'#A9D2EE',park:'#CBE6BE',block:'#E8E5DE',street:'#FFFFFF',main:'#FCE3A6',mainEdge:'#F2C46B',parkTxt:'#3C7A2E',waterTxt:'#2D6E9E',roadTxt:'#8A7650',txt:'#000000',txt2:'#5E5E63',halo:'rgba(255,255,255,.9)'};
+const MAPD={land:'#1E1F22',water:'#173446',park:'#1F3322',block:'#27282C',street:'#34363B',main:'#5A4A2A',mainEdge:'#6E5A30',parkTxt:'#8FC48A',waterTxt:'#7FB6DA',roadTxt:'#C9B48A',txt:'#FFFFFF',txt2:'#B9B9BE',halo:'rgba(0,0,0,.75)'};
+let MC=MAPL;
+function isDark(){const t=document.documentElement.dataset.theme;return t==='dark'||(t!=='light'&&matchMedia('(prefers-color-scheme: dark)').matches)}
+
+const cv=$('#map'),cx=cv.getContext('2d');let dpr=1,VW=0,VH=0,Z=.82,cam={x:AV.x,y:AV.y+80};
+function size(){dpr=Math.min(2,devicePixelRatio||1);VW=cv.clientWidth;VH=cv.clientHeight;cv.width=VW*dpr;cv.height=VH*dpr}
+const ro=new ResizeObserver(size);ro.observe(cv);
+const w2s=(x,y)=>[(x-cam.x)*Z+VW/2,(y-cam.y)*Z+VH/2];
+let rnd=(s=>()=>(s=(s*16807)%2147483647)/2147483647)(7);
+const BLOCKS=[];for(let x=0;x<WW;x+=100)for(let y=0;y<WH;y+=100){if(rnd()<.8)BLOCKS.push([x+14+rnd()*8,y+14+rnd()*8,58+rnd()*14,58+rnd()*14,rnd()])}
+const PARKS=[[1430,1040,260,220,'Chinguacousy Park'],[730,1430,110,90,'Gage Park'],[200,2150,300,180,'Conservation area'],[1100,500,180,150,'Sports fields']];
+const inPark=(x,y)=>PARKS.some(p=>x>p[0]-10&&x<p[0]+p[2]+10&&y>p[1]-10&&y<p[1]+p[3]+10)||Math.hypot(x-1750,y-700)<190;
+// heat layer (low-res, built once)
+const hc=document.createElement('canvas');hc.width=WW/8;hc.height=WH/8;
+{const h=hc.getContext('2d');h.globalCompositeOperation='lighter';
+ const pts=[...HEAT];for(let i=0;i<60;i++){const b=HEAT[Math.floor(rnd()*HEAT.length)];pts.push([b[0]+(rnd()-.5)*260,b[1]+(rnd()-.5)*260,.18+rnd()*.2])}
+ for(const[x,y,v]of pts){const g=h.createRadialGradient(x/8,y/8,0,x/8,y/8,15);g.addColorStop(0,`rgba(0,0,0,${.6*v})`);g.addColorStop(1,'rgba(0,0,0,0)');h.fillStyle=g;h.fillRect(x/8-15,y/8-15,30,30)}
+ const d=h.getImageData(0,0,hc.width,hc.height),a=d.data;
+ const ramp=[[255,214,90],[255,138,0],[227,0,27],[138,0,16]];
+ for(let i=0;i<a.length;i+=4){const v=Math.min(1,a[i+3]/255*1.4);if(v<.08){a[i+3]=0;continue}const f=v*(ramp.length-1),k=Math.min(ramp.length-2,Math.floor(f)),t=f-k;for(let c=0;c<3;c++)a[i+c]=ramp[k][c]+(ramp[k+1][c]-ramp[k][c])*t;a[i+3]=Math.min(165,25+v*170)}
+ h.globalCompositeOperation='copy';h.putImageData(d,0,0)}
+
+function star(c,x,y,r){c.beginPath();for(let i=0;i<10;i++){const a=-Math.PI/2+i*Math.PI/5,rr=i%2?r*.45:r;c.lineTo(x+Math.cos(a)*rr,y+Math.sin(a)*rr)}c.closePath()}
+function label(t,x,y,size,col,w=600){cx.font=`${w} ${size}px system-ui, -apple-system, Segoe UI, Roboto, sans-serif`;cx.textAlign='center';cx.lineWidth=4;cx.strokeStyle=MC.halo;cx.strokeText(t,x,y);cx.fillStyle=col;cx.fillText(t,x,y)}
+function draw(ts){
+ const t=ts/1000;
+ if(tgt){const dx=tgt.x-AV.x,dy=tgt.y-AV.y,d=Math.hypot(dx,dy),st=Math.min(d,6);if(d<1){AV.x=tgt.x;AV.y=tgt.y;const p=tgt.pin;tgt=null;openPin(p)}else{AV.x+=dx/d*st;AV.y+=dy/d*st;cam.x+=(AV.x-cam.x)*.08;cam.y+=(AV.y+80-cam.y)*.08}}
+ MC=isDark()?MAPD:MAPL;cx.setTransform(dpr,0,0,dpr,0,0);cx.fillStyle=MC.land;cx.fillRect(0,0,VW,VH);
+ cx.save();cx.translate(VW/2,VH/2);cx.scale(Z,Z);cx.translate(-cam.x,-cam.y);
+ // water
+ cx.fillStyle=MC.water;cx.beginPath();cx.ellipse(1750,700,170,120,.3,0,7);cx.fill();
+ cx.strokeStyle=MC.water;cx.lineWidth=26;cx.lineCap='round';cx.beginPath();cx.moveTo(-50,1900);cx.bezierCurveTo(400,1700,600,1250,820,1050);cx.bezierCurveTo(1000,880,1150,600,1300,-50);cx.stroke();
+ // parks
+ cx.fillStyle=MC.park;for(const p of PARKS){cx.beginPath();cx.roundRect(p[0],p[1],p[2],p[3],28);cx.fill()}
+ // blocks
+ for(const b of BLOCKS){if(inPark(b[0]+30,b[1]+30))continue;cx.fillStyle=MC.block;cx.beginPath();cx.roundRect(b[0],b[1],b[2],b[3],8);cx.fill()}
+ // minor streets
+ cx.strokeStyle=MC.street;cx.lineWidth=10;cx.lineCap='butt';cx.beginPath();for(let x=0;x<=WW;x+=100){cx.moveTo(x,0);cx.lineTo(x,WH)}for(let y=0;y<=WH;y+=100){cx.moveTo(0,y);cx.lineTo(WW,y)}cx.stroke();
+ // arterials
+ cx.strokeStyle=MC.mainEdge;cx.lineWidth=26;cx.beginPath();for(const[x]of ROADS.ns){cx.moveTo(x,0);cx.lineTo(x,WH)}for(const[y]of ROADS.ew){cx.moveTo(0,y);cx.lineTo(WW,y)}cx.stroke();
+ cx.strokeStyle=MC.main;cx.lineWidth=18;cx.stroke();
+ // heat
+ if(S.heat){cx.globalAlpha=.7+.1*Math.sin(t*2);cx.imageSmoothingEnabled=true;cx.drawImage(hc,0,0,WW,WH);cx.globalAlpha=1}
+ cx.restore();
+ // labels in screen space
+ for(const p of PARKS){const[sx,sy]=w2s(p[0]+p[2]/2,p[1]+22);label(p[4],sx,sy,12,MC.parkTxt)}
+ {const[sx,sy]=w2s(1750,700);label('Professor’s Lake',sx,sy+4,12,MC.waterTxt)}
+ {const[sx,sy]=w2s(700,1330);label('Downtown',sx-60,sy,12,MC.txt2,700)}
+ for(const[x,n]of ROADS.ns){const[sx,sy]=w2s(x,cam.y-VH/2/Z+120);cx.save();cx.translate(sx,sy);cx.rotate(-Math.PI/2);label(n,0,4,11,MC.roadTxt,700);cx.restore()}
+ for(const[y,n]of ROADS.ew){const[sx,sy]=w2s(cam.x-VW/2/Z+70,y);label(n,sx,sy+4,11,MC.roadTxt,700)}
+ // range ring + avatar
+ const[ax,ay]=w2s(AV.x,AV.y);
+ cx.fillStyle='rgba(244,0,9,.08)';cx.strokeStyle='rgba(244,0,9,.35)';cx.lineWidth=2;cx.beginPath();cx.arc(ax,ay,RANGE*Z,0,7);cx.fill();cx.stroke();
+ drawLive(t);
+ // pins
+ for(const p of PINS){const[sx,sy]=w2s(p.x,p.y);if(sx<-40||sx>VW+40||sy<-60||sy>VH+40)continue;
+  const done=(p.type==='exp'&&S.weekDone)||(p.type==='spot'&&S.spots.includes(p.id));
+  const bob=p.type==='exp'&&!done?Math.sin(t*3)*4:0,y=sy-24+bob;
+  cx.fillStyle='rgba(0,0,0,.18)';cx.beginPath();cx.ellipse(sx,sy,10,4,0,0,7);cx.fill();
+  const col=done?'#A8A2A3':p.type==='exp'?'#D89B12':p.type==='hub'?'#0A66D1':'#F40009',r=p.type==='exp'?20:15;
+  cx.fillStyle=col;cx.beginPath();cx.arc(sx,y,r,Math.PI*.8,Math.PI*2.2);cx.lineTo(sx,sy);cx.closePath();cx.fill();
+  cx.strokeStyle='#fff';cx.lineWidth=3;cx.stroke();
+  cx.fillStyle='#fff';
+  if(p.type==='exp'){star(cx,sx,y,10);cx.fill()}
+  else if(p.type==='spot'){cx.beginPath();cx.roundRect(sx-5,y-8,10,16,3);cx.fill();cx.fillStyle=col;cx.fillRect(sx-5,y-4,10,2)}
+  else{cx.beginPath();cx.arc(sx-4,y-3,3.5,0,7);cx.arc(sx+4,y-3,3.5,0,7);cx.fill();cx.beginPath();cx.roundRect(sx-9,y+2,18,6,3);cx.fill()}
+  if(p.type==='exp'&&!done){cx.strokeStyle='rgba(245,178,27,.6)';cx.lineWidth=3;cx.beginPath();cx.arc(sx,sy,14+(t*30%30),0,7);cx.stroke()}
+  if(Z>.7)label(p.name,sx,sy+16,11,MC.txt,700)}
+ const pul=(t%1.6)/1.6;cx.fillStyle=`rgba(244,0,9,${.35*(1-pul)})`;cx.beginPath();cx.arc(ax,ay,14+pul*26,0,7);cx.fill();
+ cx.fillStyle='#fff';cx.beginPath();cx.arc(ax,ay,15,0,7);cx.fill();cx.fillStyle='#F40009';cx.beginPath();cx.arc(ax,ay,11,0,7);cx.fill();
+ cx.fillStyle='#fff';cx.font='700 12px system-ui, -apple-system, Segoe UI, Roboto, sans-serif';cx.textAlign='center';cx.fillText('A',ax,ay+4);
+ requestAnimationFrame(draw)}
+const RANGE=90;
+// pan + tap
+let drag=null;
+cv.addEventListener('pointerdown',e=>{drag={x:e.clientX,y:e.clientY,cx:cam.x,cy:cam.y,moved:0};cv.setPointerCapture(e.pointerId);cv.style.cursor='grabbing'});
+cv.addEventListener('pointermove',e=>{if(!drag)return;const dx=e.clientX-drag.x,dy=e.clientY-drag.y;drag.moved=Math.max(drag.moved,Math.hypot(dx,dy));cam.x=Math.max(0,Math.min(WW,drag.cx-dx/Z));cam.y=Math.max(0,Math.min(WH,drag.cy-dy/Z))});
+cv.addEventListener('pointerup',e=>{cv.style.cursor='grab';if(drag&&drag.moved<6){const r=cv.getBoundingClientRect(),px=e.clientX-r.left,py=e.clientY-r.top;let best=null,bd=34;for(const p of PINS){const[sx,sy]=w2s(p.x,p.y),d=Math.hypot(sx-px,sy-24-py);if(d<bd){bd=d;best=p}}if(best)openPin(best)}drag=null});
+cv.addEventListener('wheel',e=>{e.preventDefault();Z=Math.max(.5,Math.min(1.4,Z*(e.deltaY<0?1.1:.9)))},{passive:false});
+$('#meBtn').onclick=()=>{cam.x=AV.x;cam.y=AV.y+80};
+$('#heatBtn').onclick=()=>{S.heat=!S.heat;save();syncHeat();toast(S.heat?'Hot spots on: where newcomers checked in this week':'Hot spots off')};
+function syncHeat(){$('#heatBtn').classList.toggle('on',S.heat);$('#heatBtn').setAttribute('aria-pressed',S.heat);$('#legend').classList.toggle('show',S.heat)}
+$('#weekCard').onclick=()=>{const p=PINS[0];cam.x=p.x;cam.y=p.y+80;openPin(p)};
+
+// ---------- sheet ----------
+const dist=p=>Math.hypot(p.x-AV.x,p.y-AV.y);
+function sheet(html){$('#sheetBody').innerHTML=html;$('#sheet').classList.add('show');$('#scrim').classList.add('show')}
+function closeSheet(){$('#sheet').classList.remove('show');$('#scrim').classList.remove('show');EVS.open=null}
+$('#scrim').onclick=closeSheet;
+function openPin(p){
+ $('#coach').style.opacity=0;
+ if(p.type==='hub'&&p.ev){const e=EVENTS.find(x=>x.id===p.ev);if(e)return openEvent(e)}
+ const d=dist(p),near=d<=RANGE,m=Math.round(d*MPP/10)*10,mins=Math.max(1,Math.round(d*MPP/80));
+ const done=(p.type==='exp'&&S.weekDone)||(p.type==='spot'&&S.spots.includes(p.id));
+ const tag=p.type==='exp'?`<span class="tag gold">Week ${S.week} Experience</span>`:p.type==='hub'?'<span class="tag purple">Event hub</span>':'<span class="tag">Coke Spot partner</span>';
+ const facts=`<div class="facts"><span><b>${near?'You’re here':m>=1000?(m/1000).toFixed(1)+' km':m+' m'}</b>${near?'':', '+mins+' min walk'}</span><span><b>+${p.pts}</b> pts</span>${p.when?`<span><b>${p.when}</b></span><span><b>${p.going}</b> going</span>`:''}</div>`;
+ let btn;
+ if(done)btn='<button class="btn" disabled>Done this week</button>';
+ else if(!near)btn=`<button class="btn" id="walk">Walk there</button>`;
+ else if(p.type==='hub')btn=`<button class="btn" id="go">I’m going</button>`;
+ else btn=`<button class="btn" id="go">${p.type==='exp'?'Check in':'Buy here: show QR at till'}</button>`;
+ sheet(`${tag}<h3 id="shT">${p.name}</h3><div style="color:var(--mute)">${p.where}</div>${facts}<p style="margin:0 0 16px">${p.what}</p>${btn}<button class="btn ghost" style="margin-top:10px" id="later">Not now</button>`);
+ $('#later').onclick=closeSheet;
+ const w=$('#walk');if(w)w.onclick=()=>{closeSheet();const d=dist(p),k=(d-RANGE*.6)/d;tgt={x:AV.x+(p.x-AV.x)*k,y:AV.y+(p.y-AV.y)*k,pin:p};toast('Walking… keep the app open')};
+ const g=$('#go');if(g)g.onclick=()=>{closeSheet();if(p.type==='hub')toast('Saved. Check in on the night for +50 pts');else startFlow(p)};
+}
+
+// ---------- image helpers ----------
+function loadImg(src){return new Promise((ok,no)=>{const i=new Image();i.onload=()=>ok(i);i.onerror=no;i.src=src})}
+async function shrink(blob,max=1024,q=.82){const u=URL.createObjectURL(blob);try{const im=await loadImg(u);const k=Math.min(1,max/Math.max(im.width,im.height));const c=document.createElement('canvas');c.width=Math.round(im.width*k);c.height=Math.round(im.height*k);c.getContext('2d').drawImage(im,0,0,c.width,c.height);return await new Promise(r=>c.toBlob(r,'image/jpeg',q))}finally{URL.revokeObjectURL(u)}}
+// A realistic receipt drawn with today's date, so the sample always passes the date check.
+async function sampleReceipt(){
+ const c=document.createElement('canvas');c.width=620;c.height=980;const x=c.getContext('2d');
+ x.fillStyle='#ECE8E1';x.fillRect(0,0,620,980);x.save();x.translate(310,490);x.rotate(-.012);x.translate(-280,-460);
+ x.fillStyle='#FFFEF9';x.fillRect(0,0,560,920);x.fillStyle='#1E1E1E';
+ const d=new Date(),ds=`${d.getFullYear()}-${String(d.getMonth()+1).padStart(2,'0')}-${String(d.getDate()).padStart(2,'0')}`;
+ const L=[['c','SPICE BAZAAR GROCERS',30,'bold'],['c','24 QUEEN ST E, BRAMPTON ON',20],['c','TEL 905-555-0172',20],['',''],
+  ['r','BASMATI RICE 4KG','12.99'],['r','COCA-COLA ZERO 500ML','2.79'],['r','PARLE-G BISCUITS 2 @ 1.79','3.58'],['r','PANEER 400G','5.49'],['',''],
+  ['r','SUBTOTAL','24.85'],['r','HST 13%','0.36'],['r','TOTAL','25.21',30,'bold'],['',''],['r','DEBIT','25.21'],['',''],['c',`${ds}  18:42`,22],['c','TRANS 0042  REG 2',20],['c','THANK YOU!',22]];
+ let y=70;for(const l of L){const c=l[0]==='c',sz=(c?l[2]:l[3])||22,wt=(c?l[3]:l[4])||'';x.font=`${wt} ${sz}px "Courier New", monospace`;
+  if(c){x.textAlign='center';x.fillText(l[1],280,y)}else if(l[0]==='r'){x.textAlign='left';x.fillText(l[1],30,y);x.textAlign='right';x.fillText(l[2],530,y)}y+=l[0]?sz+18:22}
+ x.restore();const id=x.getImageData(0,0,620,980),a=id.data;for(let i=0;i<a.length;i+=4){const n=(Math.random()-.5)*18;a[i]+=n;a[i+1]+=n;a[i+2]+=n}x.putImageData(id,0,0);
+ return await new Promise(r=>c.toBlob(r,'image/jpeg',.9))}
+
+// ---------- OCR (Tesseract, runs on the phone) ----------
+let ocrW=null;
+function loadScript(src){return new Promise((ok,no)=>{const s=document.createElement('script');s.src=src;s.onload=ok;s.onerror=no;document.head.appendChild(s)})}
+// The language model ships as base64 text; it is put in the browser cache Tesseract reads first.
+async function seedLang(){
+ const key='./eng.traineddata';
+ const open=()=>new Promise((ok,no)=>{const r=indexedDB.open('keyval-store');r.onupgradeneeded=()=>r.result.createObjectStore('keyval');r.onsuccess=()=>ok(r.result);r.onerror=()=>no(r.error)});
+ const idb=await open();
+ const has=await new Promise(ok=>{const q=idb.transaction('keyval').objectStore('keyval').get(key);q.onsuccess=()=>ok(!!q.result);q.onerror=()=>ok(false)});
+ if(!has){const b64=await (await fetch('tess/lang/eng.traineddata.gz.b64.txt')).text();const bin=atob(b64.trim());const u=new Uint8Array(bin.length);for(let i=0;i<bin.length;i++)u[i]=bin.charCodeAt(i);
+  await new Promise((ok,no)=>{const t=idb.transaction('keyval','readwrite');t.objectStore('keyval').put(u,key);t.oncomplete=ok;t.onerror=()=>no(t.error)})}
+ idb.close()}
+async function ocr(blob,onProg){
+ if(!window.Tesseract)await loadScript('tess/tesseract.min.js');
+ if(!ocrW){await seedLang();ocrW=await Tesseract.createWorker('eng',1,{workerPath:abs('tess/worker.min.js'),corePath:abs('tess/core'),langPath:abs('tess/lang'),workerBlobURL:false,logger:m=>{if(m.status==='recognizing text')onProg(m.progress)}})}
+ const {data}=await ocrW.recognize(blob);return data.text||''}
+const BRANDS=[['Coca-Cola',/c[o0]ca\s*[-\s]?\s*c[o0]la|cocacola/i],['Coke Zero',/c[o0]ke\s*zer[o0]/i],['Diet Coke',/diet\s*c[o0]ke/i],['Coke',/\bc[o0]ke\b/i],['Sprite',/spr[i1l]te/i],['Fanta',/fanta/i],['Powerade',/powerade/i],['Dasani',/dasani/i],['smartwater',/smart\s*water/i],['vitaminwater',/vitamin\s*water/i],['Minute Maid',/minute\s*maid/i],['Fuze',/\bfuze\b/i],['Gold Peak',/gold\s*peak/i],['Thums Up',/thums\s*up/i],['Limca',/limca/i]];
+const MON='jan feb mar apr may jun jul aug sep oct nov dec'.split(' ');
+function parseReceipt(text){
+ const lines=text.split('\n').map(s=>s.trim()).filter(Boolean);
+ const hit=lines.map(l=>{for(const[b,re]of BRANDS)if(re.test(l))return b;return null});
+ const items=lines.filter((l,i)=>hit[i]);
+ let date=null;const T=text.replace(/[Oo](?=\d)|(?<=\d)[Oo]/g,'0');
+ let m=T.match(/(20\d\d)[-\/.](\d{1,2})[-\/.](\d{1,2})/);if(m)date=new Date(+m[1],+m[2]-1,+m[3]);
+ if(!date&&(m=T.match(/\b(\d{1,2})[-\/.](\d{1,2})[-\/.](20\d\d|\d\d)\b/))){let a=+m[1],b=+m[2],y=+m[3];if(y<100)y+=2000;date=a>12?new Date(y,b-1,a):new Date(y,a-1,b)}
+ if(!date&&(m=T.match(/\b(jan|feb|mar|apr|may|jun|jul|aug|sep|oct|nov|dec)[a-z]*\.?\s+(\d{1,2}),?\s+(20\d\d)/i)))date=new Date(+m[3],MON.indexOf(m[1].toLowerCase().slice(0,3)),+m[2]);
+ const tm=T.match(/(?:^|\n)\s*(?:grand\s*)?total[^\d\n]{0,14}\$?\s*(\d{1,4}[.,]\d{2})/i)||T.match(/total[^\d\n]{0,14}\$?\s*(\d{1,4}[.,]\d{2})/i);
+ const days=date?(Date.now()-date.getTime())/864e5:null;
+ return {lines,hit,items,brand:items.length?hit.find(Boolean):null,date,dateOK:days!=null&&days>-1.5&&days<8,total:tm?tm[1].replace(',','.'):null,store:lines[0]||''}}
+async function receiptHash(text){const n=text.toLowerCase().replace(/[^a-z0-9]/g,'');const b=await crypto.subtle.digest('SHA-256',new TextEncoder().encode(n));return [...new Uint8Array(b)].map(x=>x.toString(16).padStart(2,'0')).join('').slice(0,40)}
+async function isDuplicate(h){if(S.receipts.includes(h))return true;if(CAP.db){try{const s=await CAP.db.doc('receipts/'+h).get();return s.exists}catch(e){}}return false}
+
+// ---------- Claude checks (photo + receipt second look) ----------
+async function askJSON(prompt,blob){
+ const s=CAP.sample;if(!s||!CAP.imgs)throw{code:'unavailable'};
+ const img=await shrink(blob,1024,.8);
+ const r=await s(prompt,{images:[img],modelTier:'default',cache:false});
+ const t=r.text||'';const a=t.indexOf('{'),b=t.lastIndexOf('}');return JSON.parse(t.slice(a,b+1))}
+const photoPrompt=p=>`You verify check-ins for "Coca-Cola Experiences", an app where newcomers to Canada complete a weekly "First".
+This week's First: "${p.name}" at ${p.where}. Task: ${p.what}
+Look at the attached photo and reply with ONLY this JSON, no other text:
+{"matches_task":true|false,"photo_of_a_screen":true|false,"outdoors":true|false,"people":0,"verdict":"pass"|"review"|"fail","reason":"one short plain sentence about what you see","caption":"a warm first-person social caption, 8 to 14 words, no hashtags, no emoji"}
+Rules: "pass" only if the photo plausibly shows this First and is not a photo of a screen. "review" if unsure. "fail" if it clearly does not match.`;
+const receiptPrompt=`Read this shopping receipt. Reply with ONLY JSON: {"store":"","date":"YYYY-MM-DD or null","total":"0.00 or null","coca_cola_company_items":["exact line text of any Coca-Cola Company drink: Coca-Cola, Coke, Sprite, Fanta, Powerade, Dasani, smartwater, vitaminwater, Minute Maid, Fuze, Gold Peak, Thums Up, Limca"],"readable":true|false}`;
+
+// ---------- DrinkNN engine ----------
+function pickFile(accept='image/*',capture=null){return new Promise(res=>{const f=$('#file');f.accept=accept;if(capture)f.setAttribute('capture',capture);else f.removeAttribute('capture');f.onchange=e=>{res(e.target.files[0]||null);f.value=''};f.click()})}
+
+// 1) The "psst": a short, sharp, broadband burst well above room noise.
+async function decodeAudio(blob){const AC=window.AudioContext||window.webkitAudioContext;const ac=new AC();try{return await new Promise((ok,no)=>{blob.arrayBuffer().then(b=>ac.decodeAudioData(b,ok,no),no)})}finally{ac.close&&ac.close()}}
+function detectPsst(buf){
+ const sr=buf.sampleRate,n=buf.length,ch=buf.numberOfChannels,x=new Float32Array(n);
+ for(let c=0;c<ch;c++){const d=buf.getChannelData(c);for(let i=0;i<n;i++)x[i]+=d[i]/ch}
+ const N=Math.round(sr*0.02),H=Math.round(N/2),fr=[];
+ for(let s=0;s+N<n;s+=H){let e=0,de=0,z=0;for(let i=s;i<s+N;i++){e+=x[i]*x[i];const d=i>s?x[i]-x[i-1]:0;de+=d*d;if(i>s&&(x[i]>=0)!==(x[i-1]>=0))z++}
+  fr.push({t:s/sr,db:10*Math.log10(e/N+1e-12),hf:de/(e+1e-12),zcr:z/N})}
+ if(fr.length<10)return{found:false,why:'Clip too short'};
+ const sorted=fr.map(f=>f.db).sort((a,b)=>a-b),bg=sorted[Math.floor(sorted.length*.3)];
+ let best=null;
+ for(let i=3;i<fr.length;i++){const f=fr[i];
+  if(f.db<bg+12||f.hf<0.8||f.zcr<0.18)continue;
+  const before=Math.min(fr[i-3].db,fr[i-2].db);if(f.db-before<8)continue; // sharp onset
+  let j=i;while(j+1<fr.length&&fr[j+1].db>bg+6&&fr[j+1].hf>0.5)j++;
+  const dur=fr[j].t-f.t+0.02;if(dur<0.06||dur>1.6)continue;
+  let peak=-1e9;for(let k=i;k<=j;k++)peak=Math.max(peak,fr[k].db);
+  const sc=(peak-bg)+f.hf*4+(f.db-before);if(!best||sc>best.sc)best={sc,t:f.t,dur,rise:peak-bg,hf:f.hf}}
+ if(!best)return{found:false,why:'No sharp “psst” found. Open it closer to the phone.',bg};
+ return{found:true,...best,bg}}
+
+// ---------- DrinkNN sound model (trained on ESC-50, 2,000 clips) ----------
+// Features and model mirror the Python training code exactly (see paper, Sec. 9).
+async function decodeAt(blob,sr){const OAC=window.OfflineAudioContext||window.webkitOfflineAudioContext;const ac=new OAC(1,Math.max(1,sr),sr);
+ const b=await blob.arrayBuffer();return await new Promise((ok,no)=>{const p=ac.decodeAudioData(b,ok,no);if(p&&p.catch)p.catch(no)})}
+function monoOf(buf){const n=buf.length,ch=buf.numberOfChannels,x=new Float32Array(n);for(let c=0;c<ch;c++){const d=buf.getChannelData(c);for(let i=0;i<n;i++)x[i]+=d[i]/ch}return x}
+function pct(a,q){const s=Float64Array.from(a).sort();if(!s.length)return 0;const i=(s.length-1)*q/100,lo=Math.floor(i),hi=Math.ceil(i);return s[lo]+(s[hi]-s[lo])*(i-lo)}
+function frameFeats(x,sr){const N=Math.round(sr*0.02),H=Math.floor(N/2),K=Math.floor((x.length-N)/H),db=new Float64Array(K),hf=new Float64Array(K),z=new Float64Array(K),t=new Float64Array(K);
+ for(let k=0;k<K;k++){const s=k*H;let e=0,de=0,zz=0;for(let i=s;i<s+N;i++){e+=x[i]*x[i];if(i>s){const d=x[i]-x[i-1];de+=d*d;if((x[i]<0)!==(x[i-1]<0))zz++}}db[k]=10*Math.log10(e/N+1e-12);hf[k]=de/(e+1e-12);z[k]=zz/N;t[k]=s/sr}
+ return{db,hf,z,t}}
+// Pressure-release detector (Algorithm 1). P = profile parameters.
+function detectBurst(f,P){const{db,hf,z,t}=f,K=db.length;const live=[];for(const v of db)if(v>-80)live.push(v);
+ let B=live.length>10?pct(live,30):-80;B=Math.max(B,-80);let best=null;
+ for(let k=3;k<K;k++){if(db[k]<B+P.lev||hf[k]<P.hf||z[k]<P.zcr)continue;const o=db[k]-Math.min(db[k-3],db[k-2]);if(o<P.on)continue;
+  let j=k;while(j+1<K&&db[j+1]>B+6&&hf[j+1]>0.5)j++;const d=t[j]-t[k]+0.02;if(d<P.dmin||d>P.dmax)continue;
+  let R=-1e9;for(let i=k;i<=j;i++)R=Math.max(R,db[i]);R-=B;const s=R+4*hf[k]+o;if(!best||s>best.s)best={s,t:t[k],R,d}}
+ return best?{found:true,...best,rise:best.R,bg:B}:{found:false,bg:B}}
+function fft(re,im){const n=re.length;for(let i=1,j=0;i<n;i++){let b=n>>1;for(;j&b;b>>=1)j^=b;j^=b;if(i<j){[re[i],re[j]]=[re[j],re[i]];[im[i],im[j]]=[im[j],im[i]]}}
+ for(let len=2;len<=n;len<<=1){const a=-2*Math.PI/len,wr=Math.cos(a),wi=Math.sin(a);for(let i=0;i<n;i+=len){let cr=1,ci=0;for(let k=0;k<len/2;k++){const ur=re[i+k],ui=im[i+k],vr=re[i+k+len/2]*cr-im[i+k+len/2]*ci,vi=re[i+k+len/2]*ci+im[i+k+len/2]*cr;re[i+k]=ur+vr;im[i+k]=ui+vi;re[i+k+len/2]=ur-vr;im[i+k+len/2]=ui-vi;const nr=cr*wr-ci*wi;ci=cr*wi+ci*wr;cr=nr}}}}
+let _fb=null;function melFB(sr,nfft=1024,n=40){if(_fb&&_fb.sr===sr)return _fb.fb;const h2m=f=>2595*Math.log10(1+f/700),m2h=m=>700*(10**(m/2595)-1),lo=h2m(50),hi=h2m(sr/2);
+ const bins=[];for(let i=0;i<n+2;i++)bins.push(Math.floor((nfft+1)*m2h(lo+(hi-lo)*i/(n+1))/sr));const fb=[];
+ for(let i=0;i<n;i++){const r=new Float64Array(nfft/2+1),a=bins[i],b=bins[i+1],c=bins[i+2];for(let k=a;k<b;k++)r[k]=(k-a)/Math.max(1,b-a);for(let k=b;k<c;k++)r[k]=(c-k)/Math.max(1,c-b);fb.push(r)}
+ _fb={sr,fb};return fb}
+function soundVector(x,sr){const Nf=1024,Hm=512,Km=Math.floor((x.length-Nf)/Hm),fb=melFB(sr),nb=fb.length,win=new Float64Array(Nf);for(let i=0;i<Nf;i++)win[i]=0.5-0.5*Math.cos(2*Math.PI*i/(Nf-1));
+ const lm=[];const re=new Float64Array(Nf),im=new Float64Array(Nf);
+ for(let m=0;m<Km;m++){for(let i=0;i<Nf;i++){re[i]=x[m*Hm+i]*win[i];im[i]=0}fft(re,im);const row=new Float64Array(nb);
+  for(let b=0;b<nb;b++){const w=fb[b];let s=0;for(let k=0;k<=Nf/2;k++)if(w[k])s+=w[k]*(re[k]*re[k]+im[k]*im[k]);row[b]=Math.log(s+1e-10)}lm.push(row)}
+ const mean=new Float64Array(nb),sd=new Float64Array(nb),mx=new Float64Array(nb).fill(-Infinity),dm=new Float64Array(nb),rowMax=[];
+ for(const r of lm)for(let b=0;b<nb;b++){mean[b]+=r[b]/Km;mx[b]=Math.max(mx[b],r[b])}
+ for(const r of lm)for(let b=0;b<nb;b++)sd[b]+=(r[b]-mean[b])**2/Km;for(let b=0;b<nb;b++)sd[b]=Math.sqrt(sd[b]);
+ for(let m=1;m<Km;m++){let rm=0;for(let b=0;b<nb;b++){const d=Math.abs(lm[m][b]-lm[m-1][b]);dm[b]+=d/(Km-1);rm=Math.max(rm,d)}rowMax.push(rm)}
+ const det=detectBurst(frameFeats(x,sr),PROFILES.can.dsp);const dv=det.found?[det.s,det.R,det.d]:[0,0,0];
+ return[...mean,...sd,...mx,...dm,pct(rowMax,50),pct(rowMax,90),pct(rowMax,99),...dv]}
+let SOUND=null;async function soundModel(){if(SOUND)return SOUND;try{SOUND=await (await fetch('models/sound_model.json')).json()}catch(e){SOUND=null}return SOUND}
+function gbdt(M,v){let s=M.base;for(const tr of M.trees){let i=0;while(!tr[i][4]){const f=tr[i];const x=v[f[0]];i=Number.isNaN(x)?(f[6]?f[2]:f[3]):(x<=f[1]?f[2]:f[3])}s+=tr[i][5]}return 1/(1+Math.exp(-s))}
+// Profiles: what the member is opening.
+const PROFILES={
+ can:{label:'Can',dsp:{lev:12,hf:0.8,zcr:0.18,on:8,dmin:0.06,dmax:1.6},model:true,wNoSound:35,wNoOpen:25,codeAt:'bottom of the can',
+  sealed:'the can’s tab is flat and unopened',opened:'the can’s tab is lifted and the opening is visible',cue:'dark cola with foam poured into a clear glass',cnnPour:true},
+ pet:{label:'Plastic bottle (fizzy)',dsp:{lev:10,hf:0.6,zcr:0.12,on:6,dmin:0.1,dmax:2.5},model:false,wNoSound:20,wNoOpen:30,codeAt:'neck or cap of the bottle',
+  sealed:'the cap is on and the plastic tamper ring is still joined to the cap',opened:'the cap is off or the tamper ring has separated from the cap',cue:'drink poured into a clear glass, or the bottle level visibly lower',cnnPour:true},
+ glass:{label:'Glass bottle',dsp:{lev:12,hf:0.7,zcr:0.15,on:8,dmin:0.03,dmax:1.0},model:false,wNoSound:25,wNoOpen:25,codeAt:'neck or label of the bottle',
+  sealed:'the metal crown cap is on the bottle',opened:'the crown cap is off the bottle',cue:'drink poured into a clear glass',cnnPour:true},
+ still:{label:'Still drink (water, juice)',dsp:null,model:false,wNoSound:0,wNoOpen:40,codeAt:'neck or cap of the bottle',
+  sealed:'the cap is on and the tamper ring is still joined to the cap',opened:'the cap is off or the tamper ring has separated',cue:'drink poured into a glass, or the bottle level visibly lower',cnnPour:false},
+ fountain:{label:'Fountain drink or cup',till:true}};
+
+// 2) Still frames from the clip.
+function grabFrames(blob,times){return new Promise(async(ok,no)=>{const v=document.createElement('video');v.muted=true;v.playsInline=true;v.preload='auto';v.src=URL.createObjectURL(blob);
+ const fail=setTimeout(()=>no(new Error('video timeout')),15000);
+ v.onerror=()=>{clearTimeout(fail);no(new Error('video'))};
+ v.onloadeddata=async()=>{
+  // recordings from MediaRecorder carry no duration until the browser seeks to the end
+  if(!isFinite(v.duration)){await new Promise(r=>{const done=()=>{if(isFinite(v.duration)){v.removeEventListener('durationchange',done);r()}};v.addEventListener('durationchange',done);v.currentTime=1e7;setTimeout(r,3000)})}
+  const D=isFinite(v.duration)?v.duration:0,out=[];
+  for(const t0 of times(D)){const t=Math.max(0,Math.min(D-0.05,t0));await new Promise(r=>{v.onseeked=r;v.currentTime=t});
+   const c=document.createElement('canvas'),k=Math.min(1,640/Math.max(v.videoWidth,v.videoHeight));c.width=Math.round(v.videoWidth*k);c.height=Math.round(v.videoHeight*k);c.getContext('2d').drawImage(v,0,0,c.width,c.height);out.push({t,c})}
+  clearTimeout(fail);URL.revokeObjectURL(v.src);ok({D,frames:out})}})}
+const canvasBlob=c=>new Promise(r=>c.toBlob(r,'image/jpeg',.85));
+
+// 3) Our CNN (Teachable Machine export), run on the phone with TensorFlow.js.
+const CNN={model:null,labels:null,tried:false};
+async function loadTF(){for(let i=0;i<3&&!window.tf;i++){try{await loadScript('https://cdn.jsdelivr.net/npm/@tensorflow/tfjs@4.22.0/dist/tf.min.js')}catch(e){await new Promise(r=>setTimeout(r,800))}}if(!window.tf)throw new Error('TensorFlow.js didn’t load')}
+// a model the user loaded (saved in this browser) wins; otherwise the built-in DrinkNN CNN loads on the first check
+async function cnnRestore(builtin){if(CNN.model)return CNN.model;
+ if(!CNN.tried){CNN.tried=true;try{const L=JSON.parse(localStorage.getItem('cce_cnn_labels')||'null');if(L){await loadTF();CNN.model=await tf.loadLayersModel('indexeddb://coke-cnn');CNN.labels=L}}catch(e){CNN.model=null}}
+ if(!CNN.model&&builtin&&!CNN.triedBuiltin){CNN.triedBuiltin=true;try{await loadTF();const D='models/drinknn-cnn/',[meta,mj,b64]=await Promise.all([fetch(D+'metadata.json').then(r=>r.json()),fetch(D+'model.json').then(r=>r.json()),fetch(D+'weights.b64.txt').then(r=>r.text())]);const bin=Uint8Array.from(atob(b64.trim()),c=>c.charCodeAt(0));CNN.model=await tf.loadLayersModel(tf.io.fromMemory({modelTopology:mj.modelTopology,weightSpecs:mj.weightsManifest.flatMap(g=>g.weights),weightData:bin.buffer}));CNN.labels=meta.labels;CNN.builtin=true}catch(e){CNN.model=null;CNN.triedBuiltin=false}}
+ return CNN.model}
+async function cnnLoadFiles(files){
+ await loadTF();let json,bin,meta;
+ for(const f of files){if(/\.zip$/i.test(f.name)){if(!window.JSZip)await loadScript('https://cdnjs.cloudflare.com/ajax/libs/jszip/3.10.1/jszip.min.js');const z=await JSZip.loadAsync(f);
+   for(const name of Object.keys(z.files)){const b=await z.files[name].async('blob');const ff=new File([b],name.split('/').pop());if(/model\.json$/.test(name))json=ff;else if(/\.bin$/.test(name))bin=ff;else if(/metadata\.json$/.test(name))meta=ff}}
+  else if(/metadata\.json$/i.test(f.name))meta=f;else if(/\.json$/i.test(f.name))json=f;else if(/\.bin$/i.test(f.name))bin=f}
+ if(!json||!bin)throw new Error('Need model.json and weights.bin (or the exported zip)');
+ const m=await tf.loadLayersModel(tf.io.browserFiles([json,bin]));
+ let labels=null;if(meta){try{labels=JSON.parse(await meta.text()).labels}catch(e){}}
+ const nOut=m.outputs[0].shape[1];labels=labels&&labels.length===nOut?labels:Array.from({length:nOut},(_,i)=>'Class '+(i+1));
+ CNN.model=m;CNN.labels=labels;CNN.tried=true;
+ try{await m.save('indexeddb://coke-cnn');localStorage.setItem('cce_cnn_labels',JSON.stringify(labels))}catch(e){}
+ return labels}
+function cnnPredict(canvas){const m=CNN.model;const sz=m.inputs[0].shape[1]||224;
+ return tf.tidy(()=>{let t=tf.browser.fromPixels(canvas);const h=t.shape[0],w=t.shape[1],s=Math.min(h,w);
+  t=t.slice([Math.floor((h-s)/2),Math.floor((w-s)/2),0],[s,s,3]);t=tf.image.resizeBilinear(t,[sz,sz]).toFloat().div(127.5).sub(1).expandDims(0);
+  const p=m.predict(t).dataSync();return CNN.labels.map((l,i)=>({l,p:p[i]})).sort((a,b)=>b.p-a.p)})}
+const role=l=>/other/i.test(l)?'other':/(nothing|empty|no\s*pour)/i.test(l)?'nothing':/glass|pour/i.test(l)?'pour':/coke|coca/i.test(l)?'coke':'?';
+const P=(preds,r)=>preds.filter(x=>role(x.l)===r).reduce((a,x)=>a+x.p,0);
+
+// 4) Claude looks at the same frames when no CNN is loaded (or as a tie-breaker).
+const framePromptFor=pr=>`These are 3 still frames from a short phone video of someone opening a drink, in time order: (1) start, (2) just after the opening sound, (3) the end.
+The drink is a ${pr.label.toLowerCase()}. "Sealed" means ${pr.sealed}. "Opened" means ${pr.opened}.
+Reply with ONLY JSON: {"coca_cola_company_brand":true|false,"sealed_in_frame1":true|false|null,"opened_by_frame2":true|false|null,"consumption_in_frame3":true|false,"looks_like_screen_or_replay":true|false,"note":"one short sentence"}
+"consumption_in_frame3" means: ${pr.cue}. Coca-Cola Company brands include Coca-Cola, Coke Zero, Diet Coke, Sprite, Fanta, Dasani, smartwater, vitaminwater, Minute Maid, Powerade, Fuze, Gold Peak, Thums Up and Limca.`;
+async function framesClaude(frames,pr){const s=CAP.sample;if(!s||!CAP.imgs||!S.aiOk)return null;const imgs=[];for(const f of frames)imgs.push(await canvasBlob(f.c));
+ const r=await s(framePromptFor(pr),{images:imgs,modelTier:'default',cache:false});const t=r.text||'';return JSON.parse(t.slice(t.indexOf('{'),t.lastIndexOf('}')+1))}
+
+async function analyzePop(blob,status,pkg='can'){
+ const pr=PROFILES[pkg]||PROFILES.can,SR=44100;
+ const R={pkg,psst:{found:false,why:pr.dsp?'Couldn’t read the sound':'Not needed for this drink'},soundP:null,brand:null,opened:null,pour:null,engine:'',brandWhy:'Not checked',openWhy:'Not checked',pourWhy:'Not checked'};
+ try{status('Listening for the opening…');let buf;try{buf=await decodeAt(blob,SR)}catch(e){buf=await decodeAudio(blob)}
+  const x=monoOf(buf),sr=buf.sampleRate;
+  if(pr.dsp){R.psst=detectBurst(frameFeats(x,sr),pr.dsp);if(!R.psst.found)R.psst.why='No sharp opening sound. Open it closer to the phone.'}
+  if(pr.model&&sr===SR){const M=await soundModel();if(M){status('Running the DrinkNN sound model…');let xw=x;
+    if(x.length>5.2*sr){const st=R.psst.found?Math.max(0,Math.floor((R.psst.t-2)*sr)):0;xw=x.subarray(st,Math.min(x.length,st+5*sr))}
+    R.soundP=gbdt(M,soundVector(xw,sr))}}}catch(e){}
+ let G=null;try{status('Pulling frames…');const tp=R.psst.found?R.psst.t:null;G=await grabFrames(blob,D=>[Math.min(0.25,D*.08),tp!=null?Math.min(tp+0.35,D-0.2):D*.45,D-0.12]);R.duration=G.D}catch(e){R.engine='Couldn’t read the video frames.';return R}
+ status('Loading the DrinkNN model…');await cnnRestore(true);
+ if(CNN.model){status('Running our CNN on your phone…');
+  const p=G.frames.map(f=>cnnPredict(f.c));R.cnn=p;
+  const coke=Math.max(P(p[0],'coke'),P(p[1],'coke')),other=Math.max(P(p[0],'other'),P(p[1],'other')),pour=P(p[2],'pour');
+  R.brand=coke>.6&&coke>other;R.brandWhy=`CNN: ${Math.round(coke*100)}% Coca-Cola, ${Math.round(other*100)}% other drink`;
+  if(pr.cnnPour&&CNN.labels.some(l=>role(l)==='pour')){R.pour=pour>.6;R.pourWhy=`CNN: ${Math.round(pour*100)}% drink poured in glass`}
+  R.engine='Checked on your phone by the DrinkNN CNN.'}
+ status('Asking Claude about the frames…');
+ let C=null;try{C=await framesClaude(G.frames,pr)}catch(e){}
+ if(C){R.claude=C;R.opened=C.sealed_in_frame1!==false&&C.opened_by_frame2===true;R.openWhy=C.note||'';R.replay=!!C.looks_like_screen_or_replay;
+  if(R.brand===null){R.brand=!!C.coca_cola_company_brand;R.brandWhy='Claude: '+(C.coca_cola_company_brand?'Coca-Cola Company drink':'no Coca-Cola Company drink seen')}
+  if(R.pour===null){R.pour=!!C.consumption_in_frame3;R.pourWhy='Claude: '+(R.pour?'drink poured or level lower':'no pour seen')}
+  R.engine=(R.engine?R.engine+' ':'')+'Claude checked the sealed-to-open change.'}
+ else if(!CNN.model)R.engine='Load your team’s CNN in the Me tab, or allow AI checks, to check the frames.';
+ return R}
+
+// 5) The code on the can: best-before, plant, line, time.
+const MONS={jan:1,feb:2,mar:3,apr:4,may:5,jun:6,jul:7,aug:8,sep:9,oct:10,nov:11,dec:12};
+function parseLot(text){
+ const T=(text||'').toUpperCase().replace(/[|]/g,'I').replace(/\s+/g,' ');let d=null,m;
+ if((m=T.match(/(\d{1,2})\s?(JAN|FEB|MAR|APR|MAY|JUN|JUL|AUG|SEP|OCT|NOV|DEC)\s?(\d{2,4})/)))d=new Date(+(m[3].length===2?'20'+m[3]:m[3]),MONS[m[2].toLowerCase()]-1,+m[1]);
+ else if((m=T.match(/\b(\d{2})[\/.\-]?(\d{2})[\/.\-]?(\d{2,4})\b/))){const y=+(m[3].length===2?'20'+m[3]:m[3]);d=new Date(y,+m[2]-1,+m[1])}
+ const T2=T.replace(m?m[0]:'','').replace(/\bBB\b|\bBEST\b|\bBEFORE\b|\bEXP\b/g,' ');const tm=T2.match(/\b([01]\d|2[0-3])[:.]([0-5]\d)\b/),pl=T2.match(/\b([A-Z]{1,3})\s?(\d{1,2})\b/);
+ if(!d||isNaN(d))return{ok:false,why:'No best-before date found',raw:T.slice(0,80)};
+ const days=(d-Date.now())/864e5;
+ const key=[d.toISOString().slice(0,10),pl?pl[1]+pl[2]:'',tm?tm[1]+tm[2]:''].join('_');
+ return{ok:true,bb:d,days,plant:pl?pl[1]+pl[2]:null,time:tm?tm[1]+':'+tm[2]:null,key,label:`Best before ${d.toLocaleDateString('en-CA')}${pl?', plant/line '+pl[1]+pl[2]:''}${tm?', made at '+tm[1]+':'+tm[2]:''}`}}
+
+// 6) Device fingerprint (one account per phone).
+async function deviceId(){let r;try{r=localStorage.getItem('cce_dev');if(!r){r=crypto.getRandomValues(new Uint32Array(4)).join('-');localStorage.setItem('cce_dev',r)}}catch(e){r='nostore'}
+ const s=[r,navigator.userAgent,screen.width+'x'+screen.height,Intl.DateTimeFormat().resolvedOptions().timeZone].join('|');
+ const b=await crypto.subtle.digest('SHA-256',new TextEncoder().encode(s));return [...new Uint8Array(b)].slice(0,8).map(x=>x.toString(16).padStart(2,'0')).join('')}
+
+// 7) Risk score: every signal adds risk; decision by threshold.
+async function scoreCheck(F){
+ const f=[],add=(why,pts)=>f.push([why,pts]);const R=F.pop||{psst:{}};const L=F.lot||{ok:false};
+ const PR=PROFILES[R.pkg||'can']||PROFILES.can;
+ if(PR.wNoSound>0){const heard=R.psst.found||(R.soundP!=null&&R.soundP>=0.5);
+  if(!heard)add('No opening sound',PR.wNoSound);
+  else if(PR.model&&R.soundP!=null&&R.soundP<0.2)add('Sound doesn’t match a can opening',10);
+  else if(R.psst.found&&R.psst.rise<16)add('Weak opening sound',10)}
+ if(R.brand===false)add('Not a Coca-Cola product',35);else if(R.brand===null)add('Brand not checked',10);
+ if(R.opened===false)add('Not seen going from sealed to open',PR.wNoOpen);
+ if(R.pour===false)add('No cola poured (empty can?)',25);else if(R.pour===null)add('Pour not checked',8);
+ if(R.replay)add('Looks like a screen or replay',40);
+ if(R.duration&&(R.duration<1||R.duration>20))add('Unusual clip length',10);
+ if(!L.ok)add('Can code not read',12);else{if(L.days<0)add('Best-before date has passed',30);if(L.days>420)add('Best-before date too far out',15)}
+ const dev=await deviceId();F.device=dev;let lotClaims=0,devAccounts=0,mine24=0;
+ {const sig=await fraudSignals(L.ok?L.key:null,dev);if(sig){lotClaims=sig.lotClaims||0;devAccounts=sig.devAccounts||1;mine24=sig.mine24||0;if(sig.lotMine)add('You already used this can',45)}}
+ if(lotClaims>=8)add(`Same can code claimed by ${lotClaims} accounts`,25);
+ if(devAccounts>1)add(`${devAccounts} accounts on this phone`,30);
+ if(mine24>=3)add('Many check-ins today',15);
+ if(F.ai&&F.ai.verdict==='fail')add('Photo didn’t match the Experience',30);else if(F.ai&&F.ai.verdict==='review')add('Photo needs review',8);
+ const score=Math.min(100,f.reduce((a,x)=>a+x[1],0));const decision=score>=60?'reject':score>=30?'review':'approve';
+ const V={score,decision,factors:f.sort((a,b)=>b[1]-a[1])};
+ if(CAP.db&&CAP.me){CAP.db.collection('checks').add({uid:CAP.me,device:dev,ts:Date.now(),week:S.week,place:F.p.name,score,decision,flags:f.map(x=>x[0]).slice(0,8),
+   pkg:R.pkg||'can',soundP:R.soundP==null?null:Math.round(R.soundP*100)/100,psst:R.psst.found?Math.round(R.psst.rise):0,brand:R.brand,pour:R.pour,opened:R.opened,lot:L.ok?L.key:null,cnn:!!CNN.model}).catch(()=>{})}
+ return V}
+
+// ---------- fraud console ----------
+const FR={checks:[],status:'loading',sub:false};
+function subscribeFraud(){if(FR.sub||!CAP.db)return;FR.sub=true;CAP.db.collection('checks').orderBy('ts','desc').limit(300).onSnapshot(s=>{FR.checks=s.docs.map(d=>({id:d.id,...d.data()}));FR.status='ok';renderFraud()},()=>{FR.status='err';renderFraud()})}
+async function renderFraud(){
+ const pg=$('#pg-fraud');if(!pg||!pg.classList.contains('show'))return;
+ if(!CAP.db){pg.innerHTML='<div class="row"><h2 style="flex:1">Fraud console</h2><button class="btn sm ghost" id="frX">Close</button></div><div class="empty">Needs you signed in on claude.ai.</div>';$('#frX').onclick=()=>tab('me');return}
+ const C=FR.checks,n=C.length,by=k=>C.filter(c=>c.decision===k).length;
+ const bins=Array.from({length:10},(_,i)=>C.filter(c=>Math.min(9,Math.floor((+c.score||0)/10))===i).length),mx=Math.max(1,...bins);
+ const dev={},lot={};for(const c of C){(dev[c.device]=dev[c.device]||new Set()).add(c.uid);if(c.lot)(lot[c.lot]=lot[c.lot]||new Set()).add(c.uid)}
+ const rings=[...Object.entries(dev).filter(([k,v])=>v.size>1).map(([k,v])=>['Phone '+k.slice(0,6),v.size+' accounts on one phone']),...Object.entries(lot).filter(([k,v])=>v.size>=5).map(([k,v])=>['Can code '+k,v.size+' accounts, same can code'])];
+ const flagCount={};for(const c of C)for(const fl of (c.flags||[]))flagCount[fl]=(flagCount[fl]||0)+1;
+ const topFlags=Object.entries(flagCount).sort((a,b)=>b[1]-a[1]).slice(0,6);
+ const canAct=CAP.user&&CAP.user.canEdit?await CAP.user.canEdit().catch(()=>false):false;
+ const queue=C.filter(c=>c.decision==='review').slice(0,12);
+ pg.innerHTML=`<header class="ph"><div class="row"><h2 style="flex:1">Fraud console</h2><button class="btn sm ghost" id="frX">Close</button></div><p>Live from every DrinkNN check${n?'':'. No checks yet'}</p></header>
+ <div style="display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px;margin-bottom:12px">${[['Checks',n],['Approved',n?Math.round(by('approve')/n*100)+'%':'–'],['In review',by('review')],['Rejected',by('reject')]].map(k=>`<div class="card" style="margin:0"><small style="color:var(--mute)">${k[0]}</small><div class="big" style="font-size:30px">${esc(k[1])}</div></div>`).join('')}</div>
+ <div class="card"><b>Risk scores</b><div style="display:flex;align-items:flex-end;gap:4px;height:90px;margin-top:10px">${bins.map((b,i)=>`<div title="${i*10}-${i*10+9}: ${b}" style="flex:1;height:${Math.max(3,b/mx*100)}%;background:${i>=6?'#E84B4B':i>=3?'#E8A21B':'#2BB673'};border-radius:4px 4px 0 0"></div>`).join('')}</div><div style="display:flex;justify-content:space-between;font-size:12px;color:var(--mute);margin-top:4px"><span>0 safe</span><span>review 30</span><span>reject 60</span><span>100</span></div></div>
+ <div class="card"><b>Possible fraud rings</b>${rings.length?rings.map(r=>`<div class="rw"><b>${esc(r[0])}</b><span class="cost" style="color:#A80014">${esc(r[1])}</span></div>`).join(''):'<div class="rw"><span style="color:var(--mute)">None found</span></div>'}</div>
+ <div class="card"><b>Top reasons</b>${topFlags.length?topFlags.map(t=>`<div class="rw"><span>${esc(t[0])}</span><span class="cost">${t[1]}</span></div>`).join(''):'<div class="rw"><span style="color:var(--mute)">No flags yet</span></div>'}</div>
+ <div class="card"><b>Review queue</b>${queue.length?queue.map(c=>`<div class="rw" style="flex-wrap:wrap"><div style="flex:1;min-width:150px"><b>${esc(c.place||'Check-in')}: ${esc(c.score)}</b><small>${esc((c.flags||[]).slice(0,2).join(', '))}${c.sample?' (sample)':''}</small></div>${canAct?`<button class="btn sm" data-ok="${esc(c.id)}">Approve</button><button class="btn sm ghost" data-no="${esc(c.id)}">Reject</button>`:''}</div>`).join(''):'<div class="rw"><span style="color:var(--mute)">Empty</span></div>'}${canAct?'':'<small style="color:var(--mute)">Only editors can approve or reject.</small>'}</div>
+ <div class="card"><b>Latest checks</b>${C.slice(0,15).map(c=>`<div class="rw"><span style="width:34px;font:700 15px var(--f);color:${c.decision==='approve'?'#1F8A4C':c.decision==='review'?'#B27300':'#A80014'}">${esc(c.score)}</span><div style="flex:1"><b>${esc(c.place||'')}</b><small>${esc(ago(+c.ts||0))}, psst ${c.psst?'+'+esc(c.psst)+' dB':'none'}, ${c.cnn?'CNN':'AI'}${c.sample?' (sample)':''}</small></div></div>`).join('')}</div>`;
+ $('#frX').onclick=()=>tab('me');
+ pg.querySelectorAll('[data-ok],[data-no]').forEach(b=>b.onclick=()=>{const id=b.dataset.ok||b.dataset.no;CAP.db.doc('checks/'+id).update({decision:b.dataset.ok?'approve':'reject',reviewed:Date.now()}).catch(()=>toast('Couldn’t update'))})}
+
+// ---------- check-in flow ----------
+let F=null;
+
+// ---------- DrinkNN live: the camera and microphone are analysed while you film ----------
+const LIVE={stop:null};
+const canLive=()=>!!(navigator.mediaDevices&&navigator.mediaDevices.getUserMedia&&window.MediaRecorder);
+async function liveCheck(me){
+ const pk=F.pkg||'can',pr=PROFILES[pk],thing={can:'can',pet:'bottle',glass:'bottle',still:'bottle'}[pk]||'can';
+ let stream;
+ try{stream=await navigator.mediaDevices.getUserMedia({video:{facingMode:{ideal:'environment'},width:{ideal:1280},height:{ideal:720}},audio:{echoCancellation:false,noiseSuppression:false,autoGainControl:false}})}
+ catch(e){toast(e&&e.name==='NotAllowedError'?'Camera and microphone are blocked. Allow them in your browser, or choose a video':'The camera can’t open here. Choose a video instead');return null}
+ if(F!==me){stream.getTracks().forEach(t=>t.stop());return null}
+ $('#flowT').textContent='DrinkNN live';
+ view(`<video id="lv" autoplay playsinline muted></video><div class="live">
+  <div class="lv-top"><span class="lv-rec"><i></i><b id="lvT">0.0 s</b></span><span class="sp"></span><span class="lv-chip" id="lvC">${CNN.model?'Coca-Cola: looking':'Loading model'}</span><span class="lv-chip" id="lvA">${pr.dsp?'Listening':'No sound needed'}</span></div>
+  <div class="lv-bar"><i id="lvP"></i></div><span class="sp"></span>
+  <div class="lv-say" id="lvS">Hold the sealed ${thing} in frame</div>
+  <div class="lv-steps"><span id="ls0" class="on">Sealed</span><span id="ls1">Open</span><span id="ls2">Pour</span></div></div>`);
+ acts('<button class="btn" id="a1">Done</button><button class="btn ghost" id="a2">Cancel</button>');
+ const v=$('#lv');v.srcObject=stream;try{await v.play()}catch(e){}
+ const mime=['video/webm;codecs=vp8,opus','video/webm','video/mp4'].find(t=>MediaRecorder.isTypeSupported&&MediaRecorder.isTypeSupported(t))||'';
+ const rec=new MediaRecorder(stream,mime?{mimeType:mime}:undefined),chunks=[];rec.ondataavailable=e=>{if(e.data&&e.data.size)chunks.push(e.data)};rec.start(250);
+ const AC=window.AudioContext||window.webkitAudioContext;let ac;try{ac=new AC({sampleRate:44100})}catch(e){ac=new AC()}
+ const src=ac.createMediaStreamSource(stream),tap=ac.createScriptProcessor(2048,1,1),bufs=[];let n=0;
+ tap.onaudioprocess=e=>{const d=e.inputBuffer.getChannelData(0);bufs.push(new Float32Array(d));n+=d.length};
+ src.connect(tap);tap.connect(ac.destination);
+ cnnRestore(true).then(()=>{if(!done)$('#lvC').textContent=CNN.model?'Coca-Cola: looking':'No model'});
+ const cv=document.createElement('canvas');cv.width=224;cv.height=224;const g2=cv.getContext('2d');
+ const MAX=pr.dsp?7:6,MIN=3,t0=performance.now();let heard=null,hits=0,stage=0,stageAt=0,done=false,lastCnn=0,raf=0,iv=0,sealedAt=null;
+ const setStage=(k,say)=>{if(k<=stage)return;stage=k;stageAt=performance.now();for(let i=0;i<3;i++)$('#ls'+i).className=i<k?'ok':i===k?'on':'';$('#lvS').textContent=say;if(navigator.vibrate)navigator.vibrate(30)};
+ return await new Promise(res=>{
+  const finish=async ok=>{if(done)return;done=true;LIVE.stop=null;cancelAnimationFrame(raf);clearInterval(iv);
+   try{tap.disconnect();src.disconnect();ac.close()}catch(e){}
+   await new Promise(r=>{rec.onstop=r;try{rec.state!=='inactive'?rec.stop():r()}catch(e){r()}});stream.getTracks().forEach(t=>t.stop());
+   me.liveSeq={sealedAt,heardAt:heard?heard.t:null};
+   res(ok&&chunks.length?new Blob(chunks,{type:mime||'video/webm'}):null)};
+  LIVE.stop=()=>finish(false);
+  $('#a1').onclick=()=>finish(true);$('#a2').onclick=()=>finish(false);
+  const loop=now=>{if(done)return;if(F!==me){finish(false);return}
+   const el=(now-t0)/1000;$('#lvT').textContent=el.toFixed(1)+' s';$('#lvP').style.width=Math.min(100,el/MAX*100)+'%';
+   if(CNN.model&&now-lastCnn>250&&v.videoWidth){lastCnn=now;const s=Math.min(v.videoWidth,v.videoHeight);
+    g2.drawImage(v,(v.videoWidth-s)/2,(v.videoHeight-s)/2,s,s,0,0,224,224);
+    const coke=P(cnnPredict(cv),'coke');if(coke>.6){hits++;if(hits===2&&sealedAt==null)sealedAt=el}const c=$('#lvC');c.textContent='Coca-Cola '+Math.round(coke*100)+'%';c.classList.toggle('ok',coke>.6)}
+   if(stage===0&&(hits>=2||(!CNN.model&&el>1.5)))setStage(1,pr.dsp?`Open it now. We’re listening for the ${pk==='can'?'psst':pk==='glass'?'pop':'hiss'}`:'Open it now');
+   if(stage===1&&(heard||(!pr.dsp&&now-stageAt>1500)))setStage(2,pk==='still'?'Pour some or take a sip':'Pour some into a glass');
+   if(el>=MAX||(stage===2&&el>=MIN&&now-stageAt>2000)){finish(true);return}
+   raf=requestAnimationFrame(loop)};
+  raf=requestAnimationFrame(loop);
+  iv=setInterval(()=>{if(done||heard||!pr.dsp||n<ac.sampleRate*.4)return;
+   const x=new Float32Array(n);let o=0;for(const b of bufs){x.set(b,o);o+=b.length}
+   const b=detectBurst(frameFeats(x,ac.sampleRate),pr.dsp);
+   if(b.found){heard=b;const a=$('#lvA');a.textContent=(pk==='can'?'Psst':'Opening')+' heard';a.classList.add('ok');if(stage===0)setStage(1,'');}},300)})}
+
+function startFlow(p){F={p,exp:p.type==='exp',step:p.type==='exp'?0:7};$('#flow').classList.add('show');step()}
+$('#flowX').onclick=()=>{if(LIVE.stop)LIVE.stop();$('#flow').classList.remove('show');F=null};
+const view=h=>{$('#view').innerHTML=h},acts=h=>{$('#acts').innerHTML=h};
+function dots(){const seq=F.exp?[0,1,2,3,4,5,9]:[7,9],n=seq.length,i=seq.indexOf(F.step);$('#dots').innerHTML=Array.from({length:n},(_,k)=>`<i class="${k<=i?'on':''}"></i>`).join('')}
+function li(label,state,why=''){return `<li class="${state==='ok'?'ok2':state==='bad'?'bad':''}"><span class="c">${state==='bad'?ICON.warn:ICON.check}</span><span>${esc(label)}${why?`<span class="why">${esc(why)}</span>`:''}</span></li>`}
+async function step(){
+ if(!F)return;dots();const p=F.p,me=F;
+ if(F.step===0){$('#flowT').textContent='Snap the moment';
+  view(`<div style="text-align:center;padding:24px"><div style="font:700 20px var(--f);margin-bottom:8px">${esc(p.name)}</div><div style="opacity:.8">Take a photo of your First. Claude checks it matches, then it’s deleted unless you choose to post it.</div></div>`);
+  acts(`<button class="btn" id="a1">Take or choose a photo</button><button class="btn ghost" id="a2">Use sample photo</button>`);
+  $('#a1').onclick=async()=>{const f=await pickFile();if(f&&F===me){F.photo=f;F.step=1;step()}};
+  $('#a2').onclick=async()=>{F.photo=await (await fetch('moment.jpg')).blob();F.step=1;step()};return}
+ if(F.step===1){$('#flowT').textContent='AI photo check';
+  F.photoUrl&&URL.revokeObjectURL(F.photoUrl);F.photoUrl=URL.createObjectURL(F.photo);
+  const L=['Matches “'+p.name+'”','A real photo, not a screen','Outdoors','Someone is in the shot'];
+  view(`<img class="thumb" src="${F.photoUrl}" alt="Your photo" style="position:absolute;inset:0;opacity:.35"><div style="position:relative;width:100%;display:flex;flex-direction:column;align-items:center;gap:14px"><b style="font:700 18px var(--f)">Claude is looking at your photo</b><ul class="checks" id="ck">${L.map(l=>li(l)).join('')}</ul><div class="note" id="why"></div></div>`);
+  acts('<button class="btn" disabled>Checking…</button>');
+  let r=null,err=null;if(S.aiOk){try{r=await askJSON(photoPrompt(p),F.photo)}catch(e){err=e}}else err={code:'off'}
+  if(F!==me)return;
+  if(!r){F.ai={verdict:'review',caption:''};
+   $('#ck').innerHTML=L.map(l=>li(l,'bad','Not checked')).join('');
+   $('#why').textContent=err&&err.code==='off'?'You turned off AI photo checks, so a person reviews this photo instead.':err&&err.code==='not_granted'?'AI check was not allowed in this view, so this photo goes to a person for review.':'The AI check isn’t available here, so this photo goes to a person for review.';
+   acts(`<button class="btn" id="a1">Continue to DrinkNN check</button><button class="btn ghost" id="a2">Retake photo</button>`)}
+  else{F.ai=r;const st=[r.matches_task,!r.photo_of_a_screen,r.outdoors,(r.people|0)>0];
+   const items=$('#ck').querySelectorAll('li');
+   for(let k=0;k<4;k++){await new Promise(z=>setTimeout(z,380));if(F!==me)return;items[k].outerHTML=li(L[k],st[k]?'ok':'bad')}
+   $('#why').textContent=(r.verdict==='pass'?'Looks good. ':r.verdict==='review'?'Not sure, so a person will double-check. ':'This doesn’t look like this week’s First. ')+(r.reason||'');
+   acts(r.verdict==='fail'?`<button class="btn" id="a2">Retake photo</button><button class="btn ghost" id="a1">Ask a person to review</button>`:`<button class="btn" id="a1">Continue to DrinkNN check</button><button class="btn ghost" id="a2">Retake photo</button>`)}
+  $('#a1').onclick=()=>{F.step=2;step()};$('#a2').onclick=()=>{F.step=0;step()};return}
+ if(F.step===2){$('#flowT').textContent='DrinkNN';F.pkg=F.pkg||'can';const pr=PROFILES[F.pkg];
+  const how={can:['Start with the <b>sealed</b> can in frame','<b>Open it</b> near the phone (we listen for the psst)','<b>Start pouring</b> into a clear glass'],
+   pet:['Start with the cap on and the <b>tamper ring</b> visible','<b>Twist it open</b> near the phone (we listen for the hiss)','<b>Pour some</b> into a clear glass'],
+   glass:['Start with the <b>cap on</b>, label to camera','<b>Pop the cap</b> near the phone','<b>Pour some</b> into a clear glass'],
+   still:['Start with the cap on and the <b>tamper ring</b> visible','<b>Twist it open</b> on camera','<b>Pour some</b> or take a sip so the level drops']}[F.pkg];
+  view(`<div style="padding:18px;width:100%"><div style="font:700 19px var(--f);margin-bottom:10px">What are you opening?</div><div style="display:flex;flex-wrap:wrap;gap:8px;margin-bottom:16px">${Object.entries(PROFILES).map(([k,v])=>`<button class="btn sm" data-pkg="${k}" style="background:${k===F.pkg?'#fff':'#2E1C1F'};color:${k===F.pkg?'#A80014':'#fff'}" aria-pressed="${k===F.pkg}">${v.label}</button>`).join('')}</div><ol style="margin:0;padding-left:22px;line-height:1.85;opacity:.92">${how.map(h=>`<li>${h}</li>`).join('')}</ol><div class="note" style="width:100%;margin-top:12px">Live check takes about 6 seconds and stops by itself once it has seen the Coke, heard it open and seen the pour. A seal only breaks once, so this proves a fresh drink. Nothing leaves your phone.</div></div>`);
+  $('#view').querySelectorAll('[data-pkg]').forEach(b=>b.onclick=()=>{const k=b.dataset.pkg;if(PROFILES[k].till){F.step=7;step();return}F.pkg=k;step()});
+  cnnRestore(true);
+  acts(canLive()?`<button class="btn" id="a1">Start live check</button><button class="btn ghost" id="a2">Choose a video</button>`:`<button class="btn" id="a1">Record DrinkNN check</button><button class="btn ghost" id="a2">Choose a video</button>`);
+  const go=async cap=>{const f=await pickFile('video/*',cap);if(f&&F===me){F.video=f;F.step=3;step()}};
+  $('#a1').onclick=canLive()?async()=>{const b=await liveCheck(me);if(b&&F===me){F.video=b;F.live=true;F.step=3;step()}else if(F===me&&!b)step()}:()=>go('environment');$('#a2').onclick=()=>go(null);return}
+ if(F.step===3){$('#flowT').textContent='Running DrinkNN';
+  const vu=URL.createObjectURL(F.video);
+  const LBL=[{can:'Opening sound (psst)',pet:'Cap-twist hiss',glass:'Cap pop',still:'Opening sound (not needed)'}[F.pkg||'can'],'Coca-Cola Company drink','Sealed, then opened',(F.pkg==='still'?'Poured or level dropped':'Poured into a glass')];
+  view(`<video src="${vu}" muted playsinline style="position:absolute;inset:0;width:100%;height:100%;object-fit:cover;opacity:.4"></video><div style="position:relative;width:100%;display:flex;flex-direction:column;align-items:center;gap:12px"><b style="font:700 18px var(--f)" id="pst">Listening for the opening…</b><ul class="checks" id="pk">${LBL.map(l=>li(l)).join('')}</ul><div class="note" id="pwhy"></div></div>`);
+  acts('<button class="btn" disabled>Analyzing…</button>');
+  const R=await analyzePop(F.video,s=>{if(F===me)$('#pst').textContent=s},F.pkg||'can');if(F!==me)return;F.pop=R;
+  // live mode saw the order of events: the Coke on camera first, then the opening sound
+  const LS=F.live&&F.liveSeq;if(LS&&R.opened!==true&&LS.sealedAt!=null&&R.psst.found&&R.psst.t>LS.sealedAt-0.3){R.opened=true;R.openWhy=`Coke on camera at ${LS.sealedAt.toFixed(1)} s, opened at ${R.psst.t.toFixed(1)} s`}
+  const items=$('#pk').querySelectorAll('li');const set=(k,st,why)=>{items[k].outerHTML=li(LBL[k],st,why)};
+  const heard=R.psst.found||(R.soundP!=null&&R.soundP>=0.5),sp=R.soundP!=null?`, sound model ${Math.round(R.soundP*100)}% can opening`:'';
+  set(0,F.pkg==='still'?'ok':heard?'ok':'bad',F.pkg==='still'?'Still drinks don’t make an opening sound':R.psst.found?`at ${R.psst.t.toFixed(1)} s, ${Math.round(R.psst.rise)} dB above room noise${sp}`:(R.psst.why||'')+sp);
+  set(1,R.brand===true?'ok':'bad',R.brandWhy);set(2,R.opened===true?'ok':'bad',R.openWhy);set(3,R.pour===true?'ok':'bad',R.pourWhy);
+  $('#pst').textContent='DrinkNN check done';$('#pwhy').textContent=R.engine;
+  acts('<button class="btn" id="a1">Next: product code</button><button class="btn ghost" id="a2">Record again</button>');
+  $('#a1').onclick=()=>{F.step=4;step()};$('#a2').onclick=()=>{F.step=2;step()};return}
+ if(F.step===4){$('#flowT').textContent='Product code';
+  view(`<div style="padding:22px;text-align:center"><div style="font:700 21px var(--f);margin-bottom:8px">Photograph the code</div><div style="opacity:.85">On the ${esc((PROFILES[F.pkg||'can']||PROFILES.can).codeAt)}. It shows the best-before date, plant and time it was made.</div></div>`);
+  acts(`<button class="btn" id="a1">Take photo of the code</button><button class="btn ghost" id="a2">Skip (lower score)</button>`);
+  $('#a1').onclick=async()=>{const f=await pickFile('image/*','environment');if(!f||F!==me)return;
+   view(`<div style="width:100%;display:flex;flex-direction:column;align-items:center;gap:12px"><b style="font:700 17px var(--f)" id="ost">Reading the code on your phone…</b><div class="prog"><i id="pb"></i></div></div>`);acts('<button class="btn" disabled>Reading…</button>');
+   let text='';try{text=await ocr(f,pr=>{if(F===me){$('#pb').style.width=pr*100+'%'}})}catch(e){}
+   if(F!==me)return;F.lot=parseLot(text);F.step=5;step()};
+  $('#a2').onclick=()=>{F.lot={ok:false,why:'Skipped'};F.step=5;step()};return}
+ if(F.step===5){$('#flowT').textContent='Fraud check';
+  view(`<div class="empty" style="color:#fff">Scoring this check-in…</div>`);acts('<button class="btn" disabled>Scoring…</button>');
+  const V=await scoreCheck(F);if(F!==me)return;F.verdict=V;
+  const col=V.decision==='approve'?'#2BB673':V.decision==='review'?'#E8A21B':'#E84B4B';
+  view(`<div class="ocr" style="font-family:var(--f)"><div style="display:flex;align-items:center;gap:14px;margin-bottom:10px"><div style="font:700 52px var(--f);color:${col}">${V.score}</div><div><b style="font:700 18px var(--f)">${V.decision==='approve'?'Approved':V.decision==='review'?'Sent to human review':'Rejected'}</b><div style="opacity:.75;font-size:13px">Risk score out of 100. Lower is safer</div></div></div><div class="lbl">Why</div>${V.factors.length?V.factors.map(f=>`<div style="display:flex;justify-content:space-between;gap:10px;padding:6px 0;border-bottom:1px solid #3A2629"><span>${esc(f[0])}</span><b style="color:#FFB4B4">+${f[1]}</b></div>`).join(''):'<div style="padding:6px 0">No risk signals</div>'}<div class="lbl">Can code</div><div>${F.lot&&F.lot.ok?esc(F.lot.label):'Not read'}</div></div>`);
+  if(V.decision==='reject'){acts('<button class="btn" id="a2">Try again</button>');$('#a2').onclick=()=>{F.step=2;step()}}
+  else{acts(`<button class="btn" id="a1">${V.decision==='review'?'Continue (points held)':'Collect points'}</button>`);$('#a1').onclick=()=>{F.step=9;step()}}
+  return}
+ if(F.step===7){$('#flowT').textContent='Scan at the till';
+  const code='CK'+Math.random().toString(36).slice(2,8).toUpperCase();F.till=code;
+  let cells='';const r=(s=>()=>(s=(s*48271)%2147483647)/2147483647)(code.charCodeAt(3)*977);
+  for(let y=0;y<21;y++)for(let x=0;x<21;x++){const f=(x<7&&y<7)||(x>13&&y<7)||(x<7&&y>13);const k=f?((x%14===0||x%14===6||y%14===0||y%14===6)||(x%14>=2&&x%14<=4&&y%14>=2&&y%14<=4)):r()<.5;cells+=`<i class="${k?'k':''}"></i>`}
+  view(`<div style="text-align:center;padding:16px"><div style="font:700 19px var(--f)">Show this to the cashier</div><div class="qr" style="margin:14px auto">${cells}</div><div style="font:700 20px var(--f);letter-spacing:.06em">${code}</div><div class="note" style="margin:10px auto 0">The store’s till records the Coke you buy. No receipt photo needed.</div></div>`);
+  acts('<button class="btn" id="a1">Cashier scanned it (demo)</button>');$('#a1').onclick=()=>{F.verdict={score:0,decision:'approve',factors:[]};F.step=9;step()};return}
+ // step 9: reward + share
+ $('#flowT').textContent=F.exp?'First unlocked':'Points added';
+ let gain=p.pts;S.pts+=gain;if(F.exp){S.weekDone=true;S.done=Math.max(S.done,S.week)}else S.spots.push(p.id);save();hud();
+ const tog=F.exp?togetherBonus():null;if(tog)gain+=25;
+ const toFree=400-(S.pts%400);
+ view(`<div class="win"><div class="big">+${gain}</div><div style="font:700 22px var(--f);margin:6px 0">${F.exp?'Week '+S.week+': '+esc(p.name):'Coke Spot purchase'}</div><div style="opacity:.85">${(F.verdict&&F.verdict.decision==='review')||(F.ai&&F.ai.verdict==='review')?'Points held until a quick human review. ':''}${tog?`Includes +25 together bonus: ${esc(tog.join(' and '))} finished this week too. `:''}${toFree} pts to your next free Coke</div></div>`);
+ for(let k=0;k<18;k++){const b=document.createElement('i');b.className='bub';const s=8+Math.random()*26;Object.assign(b.style,{width:s+'px',height:s+'px',left:Math.random()*100+'%',animationDuration:(2+Math.random()*2.5)+'s',animationDelay:Math.random()*.8+'s'});$('#view').appendChild(b)}
+ if(F.exp){acts(`<textarea id="cap" rows="3" aria-label="Caption" maxlength="160"></textarea><button class="btn" id="post">Post to Feed</button><div class="row" style="gap:10px"><button class="btn ghost" id="story">Instagram story</button><button class="btn ghost" id="fam">Text family</button></div>`);
+  $('#cap').value=(F.ai&&F.ai.caption)||'My first Canadian snowfall, and somehow it’s even colder than they warned me.';
+  $('#post').onclick=()=>postToFeed(F,$('#cap').value);$('#story').onclick=()=>storyCard(F,$('#cap').value);
+  $('#fam').onclick=()=>{navigator.clipboard?.writeText(`Maa, Week ${S.week} done: ${p.name}! ${$('#cap').value}`).then(()=>toast('Message copied. Paste it in the family group'),()=>toast('Copy blocked in this view'))}}
+ else{acts('<button class="btn" id="a1">Back to map</button>');$('#a1').onclick=()=>$('#flowX').click()}
+ renderPages()}
+
+// ---------- social ----------
+async function postToFeed(f,caption){
+ const b=$('#post');if(!CAP.db||!CAP.me){toast('Sign in on claude.ai to post to the shared Feed');return}
+ b.disabled=true;b.textContent='Posting…';
+ let img=null;if(CAP.assets&&f.photo){try{const a=await CAP.assets.upload(await shrink(f.photo,1080,.82));img=a.id}catch(e){}}
+ try{await CAP.db.collection(S.squadOnly&&S.squad?'squads/'+S.squad+'/posts':'posts').add({uid:CAP.me,aud:S.squadOnly&&S.squad?'squad':'all',sq:S.squadOnly&&S.squad?S.squad:'',week:S.week,title:f.p.name,caption:String(caption).slice(0,160),img,city:'Brampton',ts:Date.now()});
+  b.textContent='Posted';toast(img?'Posted to the Feed':'Posted (photo couldn’t upload from this view)');setTimeout(()=>{$('#flowX').click();tab('feed')},700)}
+ catch(e){b.disabled=false;b.textContent='Post to Feed';toast(e&&e.code==='invalid_argument'?'You need Contributor access to post':'Couldn’t post. Try again')}}
+async function storyCard(f,caption){
+ const c=document.createElement('canvas');c.width=1080;c.height=1920;const x=c.getContext('2d');
+ const u=URL.createObjectURL(f.photo);const im=await loadImg(u);URL.revokeObjectURL(u);
+ const k=Math.max(1080/im.width,1400/im.height);x.drawImage(im,(1080-im.width*k)/2,(1400-im.height*k)/2,im.width*k,im.height*k);
+ x.fillStyle='#E3001B';x.fillRect(0,1400,1080,520);x.fillStyle='rgba(255,255,255,.12)';for(let i=0;i<14;i++){x.beginPath();x.arc(80+i*73%1000,1460+(i*137)%420,10+(i*7)%28,0,7);x.fill()}
+ x.fillStyle='#F5B21B';x.beginPath();x.roundRect(60,1330,330,96,48);x.fill();x.fillStyle='#1D1416';x.font='700 44px system-ui, -apple-system, Segoe UI, Roboto, sans-serif';x.fillText(`WEEK ${S.week}`,108,1394);
+ x.fillStyle='#fff';x.font='800 76px system-ui, -apple-system, Segoe UI, Roboto, sans-serif';x.fillText(f.p.name,60,1530);
+ x.font='500 40px system-ui, -apple-system, Segoe UI, Roboto, sans-serif';const words=String(caption).split(' ');let line='',y=1610;for(const w of words){if(x.measureText(line+w).width>940){x.fillText(line,60,y);line='';y+=54}line+=w+' '}x.fillText(line,60,y);
+ x.font='800 44px system-ui, -apple-system, Segoe UI, Roboto, sans-serif';x.fillText('Coca-Cola Experiences',60,1850);
+ const blob=await new Promise(r=>c.toBlob(r,'image/png'));
+ if(CAP.dl){try{await CAP.dl.save({filename:`week-${S.week}-story.png`,data:blob});toast('Story image saved');return}catch(e){}}
+ const url=URL.createObjectURL(blob);sheet(`<span class="tag">Story card</span><h3 id="shT">Your Week ${S.week} story</h3><img src="${url}" alt="Story card" style="width:60%;display:block;margin:10px auto;border-radius:14px"><p class="sub" style="text-align:center">Saving isn’t available in this view. Long-press or right-click the image to save it.</p><button class="btn" id="later">Done</button>`);$('#later').onclick=closeSheet}
+
+const FEED={posts:[],pub:[],sqp:[],cheers:[],comments:[],players:[],mode:'posts',status:'loading'};
+let sqUnsub=null,sqSubFor='';
+function mergePosts(){FEED.posts=[...FEED.pub,...FEED.sqp].sort((a,b)=>(+b.ts||0)-(+a.ts||0))}
+function subSquadPosts(){const db=CAP.db;if(!db||sqSubFor===(S.squad||''))return;sqSubFor=S.squad||'';if(sqUnsub){try{sqUnsub()}catch(e){}sqUnsub=null}FEED.sqp=[];mergePosts();
+ if(!S.squad)return;const code=S.squad;
+ sqUnsub=db.collection('squads/'+code+'/posts').orderBy('ts','desc').limit(60).onSnapshot(q=>{FEED.sqp=q.docs.map(d=>({id:d.id,_path:'squads/'+code+'/posts/'+d.id,...d.data()}));mergePosts();renderFeed()},()=>{})}
+function subscribeFeed(){
+ const db=CAP.db;if(!db){FEED.status='off';renderFeed();return}
+ const tm=setTimeout(()=>{if(FEED.status==='loading'){FEED.status='slow';renderFeed()}},10000);
+ const on=(q,k)=>q.onSnapshot(s=>{clearTimeout(tm);FEED[k]=s.docs.map(d=>({id:d.id,...d.data()}));if(k==='pub')mergePosts();FEED.status='ok';renderFeed()},()=>{clearTimeout(tm);FEED.status='err';renderFeed()});
+ on(db.collection('posts').orderBy('ts','desc').limit(60),'pub');subSquadPosts();
+ on(db.collection('cheers').limit(1000),'cheers');
+ on(db.collection('comments').orderBy('ts','asc').limit(500),'comments');
+ on(db.collection('players').orderBy('pts','desc').limit(25),'players')}
+let NAMES={};
+async function names(ids){ids=[...new Set(ids)].filter(i=>i&&!(i in NAMES)&&!String(i).startsWith('sample-'));for(const i of ids)NAMES[i]='';if(!ids.length||!CAP.user||!CAP.user.profiles)return;try{const ps=await CAP.user.profiles(ids);for(const i of ids)NAMES[i]=(ps[i]&&ps[i].name)||'';renderFeed()}catch(e){}}
+const nameOf=o=>o.demoName||NAMES[o.uid]||(o.uid===CAP.me?'You':'Newcomer');
+const initials=n=>n.split(/\s+/).map(w=>w[0]||'').join('').slice(0,2).toUpperCase();
+function renderFeed(){
+ const pg=$('#pg-feed');if(!pg)return;
+ const who0=FEED.who||'all';let h=`<header class="ph"><h2>Feed</h2><p>Newcomers’ Firsts in Brampton this week</p><div class="seg" role="group" aria-label="Feed view"><button data-m="posts" data-who="all" aria-pressed="${FEED.mode==='posts'&&who0==='all'}">Everyone</button><button data-m="posts" data-who="fr" aria-pressed="${FEED.mode==='posts'&&who0==='fr'}">Friends</button><button data-m="squad" aria-pressed="${FEED.mode==='squad'}">Squad</button><button data-m="lb" aria-pressed="${FEED.mode==='lb'}">Ranks</button></div></header>`;
+ if(FEED.mode==='squad'){pg.innerHTML=h+squadHTML();pg.querySelectorAll('[data-m]').forEach(b=>b.onclick=()=>{FEED.mode=b.dataset.m;if(b.dataset.who)FEED.who=b.dataset.who;renderFeed()});wireSquad(pg);names(SOC.members.map(m=>m.uid));return}
+ if(FEED.status==='off')h+=`<div class="empty">The shared Feed needs you signed in on claude.ai. Your own check-ins still work.</div>`;
+ else if(FEED.status==='err')h+=`<div class="empty">The Feed can’t be reached right now.</div>`;
+ else if(FEED.mode==='posts'){
+  if(FEED.status==='slow')h+=`<div class="empty">Still loading the Feed…</div>`;
+  const FS=friendSet(),who=FEED.who||'all';
+  const VIS=FEED.posts.filter(p=>p.aud!=='squad'||p.uid===CAP.me||(p.sq&&p.sq===S.squad));const PL=who==='fr'?VIS.filter(p=>FS.has(p.uid)):VIS;
+  if(!PL.length&&FEED.status==='ok')h+=who==='fr'?`<div class="empty">No posts from friends yet. Tap Add friend on someone’s post, or start a squad.</div>`:`<div class="empty">No posts yet. Finish this week’s First and be the first to post.</div>`;
+  for(const p of PL){const n=nameOf(p),ch=FEED.cheers.filter(c=>c.pid===p.id),mine=ch.some(c=>c.uid===CAP.me),cm=FEED.comments.filter(c=>c.pid===p.id);
+   h+=`<article class="post"><div class="hd"><span class="av">${esc(initials(n))}</span><div><b>${esc(n)}</b><small>${esc(p.city||'')}, ${esc(ago(+p.ts||0))}</small></div><span class="sp"></span>${p.uid&&p.uid!==CAP.me?`<button class="fr" data-fr="${esc(p.uid)}" aria-pressed="${(S.friends||[]).includes(p.uid)}">${(S.friends||[]).includes(p.uid)?'Friends':'Add friend'}</button>`:''}<span class="wkchip" title="${esc(p.title)}">Week ${esc(p.week)}</span></div>${imgSrc(p.img)?`<img src="${esc(imgSrc(p.img))}" alt="${esc(n)}’s photo: ${esc(p.title)}" loading="lazy">`:''}<div class="cap">${esc(p.caption)}${p.sample?'<div class="sample">Sample post</div>':''}</div><div class="ft"><button data-ch="${esc(p.id)}" aria-pressed="${mine}">${mine?ICON.cheersOn:ICON.cheers}${ch.length} Cheers</button><button data-cm="${esc(p.id)}">${ICON.cmt}${cm.length}</button></div></article>`}}
+ else{const pl=FEED.players;h+=`<div class="card lb"><b>Top newcomers this season</b>${pl.length?pl.map((r,i)=>`<div class="rw ${r.uid===CAP.me?'me':''}"><span class="n">${i+1}</span><span class="av" style="width:32px;height:32px;font-size:13px">${esc(initials(nameOf(r)))}</span><div><b>${esc(nameOf(r))}</b><small>${esc(r.done)} Firsts${r.sample?' (sample)':''}</small></div><span class="cost">${esc(fmt(+r.pts||0))}</span></div>`).join(''):'<div class="empty">No players yet.</div>'}</div><div class="card"><b>Bring a newcomer friend</b><p style="margin:4px 0 10px;color:var(--mute)">You both get +50 when they finish their first week.</p><button class="btn ghost" id="inv">Copy invite link</button></div>`}
+ pg.innerHTML=h;
+ pg.querySelectorAll('[data-m]').forEach(b=>b.onclick=()=>{FEED.mode=b.dataset.m;if(b.dataset.who)FEED.who=b.dataset.who;renderFeed()});
+ pg.querySelectorAll('[data-fr]').forEach(b=>b.onclick=()=>toggleFriend(b.dataset.fr));
+ pg.querySelectorAll('[data-ch]').forEach(b=>b.onclick=()=>cheer(b.dataset.ch));
+ pg.querySelectorAll('[data-cm]').forEach(b=>b.onclick=()=>comments(b.dataset.cm));
+ const iv=$('#inv');if(iv)iv.onclick=()=>navigator.clipboard?.writeText(location.href.split('#')[0]+'#invite').then(()=>toast('Invite link copied'),()=>toast('Copy blocked in this view'));
+ names([...FEED.posts,...FEED.players,...FEED.comments].map(o=>o.uid))}
+async function cheer(pid){if(!CAP.db||!CAP.me)return toast('Sign in to cheer');const id=(pid+'__'+CAP.me).replace(/[^A-Za-z0-9_\-.~:@+]/g,'_');const ex=FEED.cheers.some(c=>c.pid===pid&&c.uid===CAP.me);
+ try{ex?await CAP.db.doc('cheers/'+id).delete():await CAP.db.doc('cheers/'+id).set({pid,uid:CAP.me,ts:Date.now()})}catch(e){toast('You need Contributor access to cheer')}}
+function comments(pid){const list=()=>FEED.comments.filter(c=>c.pid===pid);
+ const draw=()=>{const L=list();$('#cl').innerHTML=L.length?L.map(c=>`<div class="cmt"><b>${esc(nameOf(c))}</b>${esc(c.text)}</div>`).join(''):'<div class="empty" style="padding:12px">No comments yet</div>'};
+ sheet(`<span class="tag">Comments</span><h3 id="shT">Say something nice</h3><div id="cl"></div><form class="inrow" id="cf"><input id="ci" maxlength="200" placeholder="Welcome to Canada!" aria-label="Comment"><button class="btn sm" type="submit">Send</button></form>`);draw();
+ $('#cf').onsubmit=async e=>{e.preventDefault();const t=$('#ci').value.trim();if(!t)return;if(!CAP.db||!CAP.me)return toast('Sign in to comment');
+  try{await CAP.db.collection('comments').add({pid,uid:CAP.me,text:t.slice(0,200),ts:Date.now()});$('#ci').value='';setTimeout(draw,300)}catch(err){toast('You need Contributor access to comment')}}}
+let syncT=null,lastSync='';function syncPlayer(){subSquadPosts();if(!CAP.db||!CAP.me)return;clearTimeout(syncT);syncT=setTimeout(()=>{const ref=CAP.db.doc('players/'+CAP.me);const key=S.board?S.pts+'/'+S.done+'/'+(S.weekDone?S.week:0)+'/'+S.streak:'off';if(key===lastSync)return;lastSync=key;(S.board?ref.set({uid:CAP.me,pts:S.pts,done:S.done,wk:S.weekDone?S.week:0,streak:S.streak,city:'Brampton',ts:Date.now()}):ref.delete()).catch(()=>{})},800)}
+
+// ---------- pages ----------
+function renderPages(){
+ renderFeed();
+ let h=`<header class="ph"><h2>Passport</h2><p>${S.done} of 52 Firsts stamped. ${52-S.done} to go until your One Year Canadian party.</p></header>`;
+ let n=0;for(const[season,list]of FIRSTS){h+=`<div class="season">${season}</div><div class="grid">`;for(const f of list){n++;const st=n<S.done+1&&!(n===S.week&&!S.weekDone)?'done':n===S.week?'now':'';h+=`<div class="stamp ${st}" title="Week ${n}: ${f}"><b>${n}</b>${f}</div>`}h+='</div>'}
+ $('#pg-passport').innerHTML=h;
+ const prog=S.pts%400;
+ const CAT=[['Free Coca-Cola, any 500 mL','At any Coke Spot partner',400],['Movie night for two','Cinema partner, drinks included',1500],['Cricket watch party, front row','Includes a combo meal',2500],['Pro hockey game, 2 tickets','Partner-funded',4000]];
+ $('#pg-rewards').innerHTML=`<header class="ph"><h2>${fmt(S.pts)} pts</h2><p>${400-prog} pts to your next free Coca-Cola. Spend points like cash.</p></header>
+ <div class="prize"><h3>A trip home to India</h3><span class="when">Grand prize, drawn at Week 52</span><p>Return flights and spending money. Each 1,000 pts buys one entry.</p><div class="row" style="margin-top:14px"><b>${S.entries} ${S.entries===1?'entry':'entries'}</b><span class="sp"></span><button class="btn sm" id="enter" ${S.pts<1000?'disabled':''}>Enter for 1,000 pts</button></div><small class="fine">No purchase necessary: free entry by mail. Skill-testing question required. Open to residents of Canada 18+.</small></div>
+ <div class="card">${CAT.map((c,i)=>`<div class="rw"><div><b>${c[0]}</b><small>${c[1]}</small></div><button class="btn sm" data-r="${i}" ${S.pts<c[2]?'disabled':''}>${fmt(c[2])}</button></div>`).join('')}</div>
+ <div class="card"><b>How to earn</b>${[['Weekly Experience','+100'],['Extra Coca-Cola purchase (max 5 a week)','+20'],['Event hub check-in','+50'],['Bring a newcomer friend','+50'],['4-week streak','+100']].map(r=>`<div class="rw"><span>${r[0]}</span><span class="cost">${r[1]}</span></div>`).join('')}</div>`;
+ const en=$('#enter');if(en)en.onclick=()=>{S.pts-=1000;S.entries++;save();hud();renderPages();toast('Entered! Good luck at Week 52')};
+ document.querySelectorAll('[data-r]').forEach(b=>b.onclick=()=>{const c=CAT[+b.dataset.r];S.pts-=c[2];save();hud();renderPages();redeem(c[0])});
+ $('#pg-me').innerHTML=`<header class="ph"><h2>${esc(CAP.me&&NAMES[CAP.me]||'Aarav S.')}</h2><p>From Delhi, in Brampton since August</p></header>
+ <div class="card"><b>Verified newcomer</b>${CAP.user&&CAP.user.provider==='firebase'&&CAP.user.isAnon()?'<div class="rw"><span>Save your account<br><small>Sign in with Google so your points and squad follow you to a new phone</small></span><button class="btn sm" id="gSign">Sign in</button></div>':''}<div class="rw"><span>Email</span><span class="cost ok">Verified</span></div><div class="rw"><span>Phone (2-step code)</span><span class="cost ok">Verified</span></div><div class="rw"><span>Arrived in Canada</span><span class="cost">Within 12 months</span></div><small style="color:var(--mute)">We never ask for your permit or PR documents.</small></div>
+ <div class="card"><b>DrinkNN: how we verify</b><div class="rw"><span>Opening sound<br><small>Detects the “psst” of a sealed Coke opening, on your phone</small></span></div><div class="rw"><span>Our CNN<br><small>Coke vs other drink, and cola poured in a glass (not an empty can)</small></span></div><div class="rw"><span>Can code<br><small>Best-before, plant and time read on your phone; each can counts once</small></span></div><div class="rw"><span>Risk score<br><small>Phone, timing and account signals; 30+ goes to a person, 60+ is rejected</small></span></div>
+  <div class="rw" style="flex-wrap:wrap"><span style="flex:1;min-width:160px">CNN model<br><small id="cnnSt">${CNN.model?(CNN.builtin?'Built-in DrinkNN model: ':'Your model: ')+esc(CNN.labels.join(', ')):'Built-in DrinkNN model (Coke, other drink, nothing) loads on your first check. To use your team’s Teachable Machine model instead, load its zip or 3 files.'}</small></span><button class="btn sm" id="cnnBtn">Load model</button></div>
+  <button class="btn ghost" id="frBtn" style="margin-top:10px">Open fraud console</button></div>
+ <div class="card"><b>Privacy controls</b>
+  ${[['share','Add my check-ins to hot spots','Grouped and anonymous, shown only where 10+ people checked in'],['aiOk','Let Claude check my photos','Off: a person reviews them instead'],['board','Show me on the leaderboard','Off: your points stay private'],['coarse','Approximate location only','Experiences show your neighbourhood, not your exact spot'],['family','Let family see my Passport','Only through links you share']].map(t=>`<div class="rw"><span>${t[1]}<br><small>${t[2]}</small></span><button class="toggle" role="switch" data-pv="${t[0]}" aria-checked="${!!S[t[0]]}" aria-label="${t[1]}"></button></div>`).join('')}
+  <div class="rw"><span>Delete check-in photos after verification<br><small>Always on. Only photos you post are kept</small></span><button class="toggle" role="switch" aria-checked="true" aria-disabled="true" aria-label="Delete photos after verification, always on"></button></div></div>
+ <div class="card"><b>Squads, friends and events</b>
+  ${[['squadOnly','Share my posts with my squad only','Off: anyone in the app sees your posts'],['sqPts','Show my points to my squad','Off: your squad sees only whether you finished the week'],['nudgeOk','Let my squad nudge me','Off: the Nudge button is hidden for you'],['rsvpVis','Show my RSVPs to my squad','Off: you still count in the total, but your name is hidden'],['liveVis','Count me in live attendance','Off: your door check-in isn’t added to the live map count']].map(t=>`<div class="rw"><span>${t[1]}<br><small>${t[2]}</small></span><button class="toggle" role="switch" data-pv="${t[0]}" aria-checked="${!!S[t[0]]}" aria-label="${t[1]}"></button></div>`).join('')}
+  <div class="rw"><span>Friends<br><small>${(S.friends||[]).length?esc((S.friends||[]).length+' people. Only you can see this list'):'Add friends from their posts. Only you can see your list'}</small></span>${(S.friends||[]).length?'<button class="btn sm ghost" id="clrFr">Clear</button>':''}</div>
+  <div class="rw"><span>Squad<br><small>${S.squad?'You’re in squad '+esc(S.squad):'Not in a squad'}</small></span>${S.squad?'<button class="btn sm ghost" id="pvLeave">Leave</button>':''}</div></div>
+ <div class="card"><b>Your data</b><p style="margin:4px 0 10px;color:var(--mute);font-size:14px">We keep: points, stamps, posts you choose to share, and receipt fingerprints (not receipt photos). We never ask for immigration documents and never sell data. Canadian privacy law (PIPEDA) gives you access and deletion rights.</p><button class="btn ghost" id="dlData">Download my data</button><button class="btn ghost" id="delData" style="margin-top:10px;color:#A80014">Delete my posts and account data</button></div>
+ <button class="btn ghost" id="reset">Reset demo</button><p style="color:var(--mute);font-size:13px;text-align:center">BU111 Live Case #6 prototype. Not affiliated with The Coca-Cola Company</p>`;
+ $('#cnnBtn').onclick=()=>{const f=$('#file');f.accept='.zip,.json,.bin';f.multiple=true;f.removeAttribute('capture');f.onchange=async e=>{const fs=[...e.target.files];f.value='';f.multiple=false;if(!fs.length)return;$('#cnnSt').textContent='Loading…';try{const L=await cnnLoadFiles(fs);$('#cnnSt').textContent='Loaded: '+L.join(', ');toast('DrinkNN model loaded')}catch(err){$('#cnnSt').textContent='Couldn’t load: '+(err.message||'unknown');}};f.click()};
+ const gs=$('#gSign');if(gs)gs.onclick=async()=>{gs.disabled=true;try{const u=await CAP.user.signIn();CAP.me=u.uid;NAMES[u.uid]=u.displayName||'';syncPlayer();renderPages();renderFeed();toast('Signed in as '+(u.displayName||'you'))}catch(e){gs.disabled=false;toast(e&&e.code==='auth/popup-blocked'?'Allow pop-ups to sign in':'Sign-in didn’t finish. Try again')}};
+ $('#frBtn').onclick=()=>{tab('fraud');subscribeFraud();renderFraud()};
+ const cf=$('#clrFr');if(cf)cf.onclick=()=>{S.friends=[];save();renderPages();renderFeed();toast('Friends list cleared')};const pl=$('#pvLeave');if(pl)pl.onclick=()=>{leaveSquad();renderPages()};
+ document.querySelectorAll('[data-pv]').forEach(b=>b.onclick=()=>{const k=b.dataset.pv;S[k]=!S[k];save();renderPages();syncSocialPrivacy(k);toast(b.getAttribute('aria-label')+(S[k]?': on':': off'))});
+ $('#dlData').onclick=exportData;$('#delData').onclick=confirmDelete;
+ $('#reset').onclick=()=>{try{localStorage.removeItem('cce2')}catch(e){}S={...DEF,spots:[],receipts:[],myPosts:[]};AV.x=1010;AV.y=1300;cam={x:AV.x,y:AV.y+80};hud();syncHeat();renderPages();tab('map');onboard();toast('Demo reset')};
+}
+function redeem(name){
+ let cells='';const r=(s=>()=>(s=(s*48271)%2147483647)/2147483647)(Date.now()%9999+1);
+ for(let y=0;y<21;y++)for(let x=0;x<21;x++){const f=(x<7&&y<7)||(x>13&&y<7)||(x<7&&y>13);const k=f?((x%14===0||x%14===6||y%14===0||y%14===6)||(x%14>=2&&x%14<=4&&y%14>=2&&y%14<=4)):r()<.5;cells+=`<i class="${k?'k':''}"></i>`}
+ const code='COKE-'+Math.random().toString(36).slice(2,6).toUpperCase();
+ sheet(`<span class="tag">Reward</span><h3 id="shT">${name}</h3><p style="margin:0;color:var(--mute)">Show this at checkout. Works once, expires in 7 days.</p><div class="qr" aria-label="Sample QR code">${cells}</div><div style="text-align:center;font:700 22px var(--f);letter-spacing:.04em;margin-bottom:14px">${code}</div><button class="btn" id="later">Done</button>`);
+ $('#later').onclick=closeSheet}
+
+async function exportData(){
+ const mine=CAP.me?{posts:FEED.posts.filter(p=>p.uid===CAP.me),comments:FEED.comments.filter(c=>c.uid===CAP.me),cheers:FEED.cheers.filter(c=>c.uid===CAP.me)}:{};
+ const data=JSON.stringify({exported:new Date().toISOString(),profile:{city:'Brampton'},points:S.pts,firsts_done:S.done,streak:S.streak,draw_entries:S.entries,settings:{hot_spots:S.share,ai_photo_checks:S.aiOk,leaderboard:S.board,approximate_location:S.coarse,family_view:S.family},receipt_fingerprints:S.receipts,squad:S.squad||null,friends:S.friends||[],event_rsvps:S.rsvp||[],event_checkins:S.doorIn||[],social_privacy:{posts_squad_only:S.squadOnly,points_to_squad:S.sqPts,allow_nudges:S.nudgeOk,rsvps_to_squad:S.rsvpVis,count_in_live_attendance:S.liveVis},...mine},null,2);
+ const blob=new Blob([data],{type:'application/json'});
+ if(CAP.dl){try{await CAP.dl.save({filename:'my-coca-cola-experiences-data.json',data:blob});toast('Your data was saved');return}catch(e){}}
+ sheet(`<span class="tag">Your data</span><h3 id="shT">Everything we hold about you</h3><pre style="max-height:300px;overflow:auto;background:var(--mist);border-radius:12px;padding:12px;font-size:12px">${esc(data)}</pre><button class="btn" id="cp">Copy</button>`);
+ $('#cp').onclick=()=>navigator.clipboard?.writeText(data).then(()=>toast('Copied'),()=>toast('Copy blocked in this view'))}
+function confirmDelete(){
+ sheet(`<span class="tag">Delete</span><h3 id="shT">Delete your data?</h3><p style="margin:0 0 14px">This removes your posts, comments, cheers, leaderboard entry, squad membership, RSVPs and points from the app. It can’t be undone.</p><button class="btn" id="yes" style="background:#A80014">Delete everything</button><button class="btn ghost" id="later" style="margin-top:10px">Keep my data</button>`);
+ $('#later').onclick=closeSheet;
+ $('#yes').onclick=async()=>{$('#yes').disabled=true;$('#yes').textContent='Deleting…';
+  if(CAP.db&&CAP.me){const db=CAP.db,me=CAP.me;const jobs=[...FEED.posts.filter(p=>p.uid===me).map(p=>db.doc(p._path||'posts/'+p.id).delete()),...FEED.comments.filter(c=>c.uid===me).map(c=>db.doc('comments/'+c.id).delete()),...FEED.cheers.filter(c=>c.uid===me).map(c=>db.doc('cheers/'+c.id).delete()),db.doc('players/'+me).delete(),...SOC.members.filter(m=>m.uid===me).map(m=>db.doc('squadMembers/'+m.id).delete()),...SOC.rsvps.filter(r=>r.uid===me).map(r=>db.doc('rsvps/'+r.id).delete())];await Promise.allSettled(jobs)}
+  try{localStorage.removeItem('cce2')}catch(e){}S={...DEF,spots:[],receipts:[],myPosts:[]};lastSync='';hud();closeSheet();renderPages();tab('map');onboard();toast('Your data was deleted')}}
+
+// ---------- tabs ----------
+function tab(t){document.querySelectorAll('nav button').forEach(b=>{if(b.dataset.tab===t)b.setAttribute('aria-current','page');else b.removeAttribute('aria-current')});
+ document.querySelectorAll('.page').forEach(p=>p.classList.toggle('show',p.id==='pg-'+t));if(t==='fraud'){document.querySelector('nav button[data-tab=me]').setAttribute('aria-current','page')}if(t==='events'){document.querySelector('nav button[data-tab=map]').setAttribute('aria-current','page');renderEvents()}closeSheet()}
+document.querySelectorAll('nav button').forEach(b=>b.onclick=()=>tab(b.dataset.tab));
+
+// ---------- onboarding ----------
+function onboard(){const o=$('#onb');o.style.display='flex';
+ o.classList.add('photo');o.innerHTML=`<div class="logo">Coca-Cola Experiences</div><h2>Every first in Canada, shared.</h2><p>A new Canadian First every week, with other newcomers. Snap it, earn points, win a trip home to India.</p><button class="btn" id="o1">Get started</button>`;
+ $('#o1').onclick=()=>{o.classList.remove('photo');o.innerHTML=`<div class="logo">Coca-Cola Experiences</div><h2>Verify it’s you</h2><label>Email</label><div class="field">aarav.s@example.com</div><label>Phone</label><div class="field">+1 (647) 555-0134</div><label>We texted you a 6-digit code</label><div class="code">${'482916'.split('').map(c=>`<span>${c}</span>`).join('')}</div><button class="btn" id="o2">Verify and continue</button>`;
+  $('#o2').onclick=()=>{o.style.display='none';S.onb=false;save();$('#coach').style.opacity=1}}}
+
+
+// ---------- squads + friends ----------
+const SOC={squads:[],members:[],rsvps:[],ok:false};
+const did=s=>String(s).replace(/[^A-Za-z0-9_\-.~:@+]/g,'_');
+let pendingCode='';
+function subscribeSocial(){const db=CAP.db;if(!db)return;
+ const on=(q,k)=>q.onSnapshot(s=>{SOC[k]=s.docs.map(d=>({id:d.id,...d.data()}));SOC.ok=true;names(SOC[k].map(o=>o.uid));
+  if(k==='members'&&S.squad&&CAP.me&&!SOC.members.some(m=>m.code===S.squad&&m.uid===CAP.me)&&SOC.squads.length){S.squad='';save()}
+  renderFeed();renderEvents();if(EVS.open&&document.querySelector('#sheetBody [data-evsheet]'))drawEvSheet()},()=>{});
+ on(db.collection('squads').limit(500),'squads');on(db.collection('squadMembers').limit(2000),'members');on(db.collection('rsvps').limit(2000),'rsvps')}
+const memberPriv=()=>({nudge:!!S.nudgeOk,hidePts:!S.sqPts});
+async function syncSocialPrivacy(k){if(!CAP.db||!CAP.me)return;const db=CAP.db;
+ try{if((k==='nudgeOk'||k==='sqPts')&&S.squad)await db.doc('squadMembers/'+did(S.squad+'__'+CAP.me)).set({code:S.squad,uid:CAP.me,ts:Date.now(),...memberPriv()});
+  if(k==='rsvpVis'||k==='liveVis')for(const eid of S.rsvp||[])await db.doc('rsvps/'+did(eid+'__'+CAP.me)).set({eid,uid:CAP.me,in:!!S.liveVis&&(S.doorIn||[]).includes(eid),hidden:!S.rsvpVis,ts:Date.now()});
+  if(k==='squadOnly')toast(S.squadOnly?(S.squad?'New posts go to your squad only':'Join a squad first. Until then posts stay public'):'New posts are visible to everyone')}catch(e){}}
+const genCode=()=>Array.from({length:6},()=>'ABCDEFGHJKMNPQRSTUVWXYZ23456789'[Math.floor(Math.random()*31)]).join('');
+const squadOf=c=>SOC.squads.find(s=>s.id===c);
+const membersOf=c=>{const L=SOC.members.filter(m=>m.code===c);if(CAP.me&&S.squad===c&&!L.some(m=>m.uid===CAP.me))L.push({uid:CAP.me,code:c});return L};
+function statOf(uid){if(uid===CAP.me)return{pts:S.pts,done:S.done,wk:S.weekDone?S.week:0,streak:S.streak};const p=FEED.players.find(r=>r.uid===uid)||{};return{pts:+p.pts||0,done:+p.done||0,wk:+p.wk||0,streak:+p.streak||0}}
+function friendSet(){const f=new Set(S.friends||[]);if(S.squad)for(const m of membersOf(S.squad))f.add(m.uid);f.delete(CAP.me);return f}
+async function createSquad(name){
+ if(!CAP.db||!CAP.me)return toast('Sign in on claude.ai to start a squad');
+ name=String(name||'').trim().slice(0,32);if(!name)return toast('Give your squad a name');
+ let code=genCode();for(let i=0;i<6&&squadOf(code);i++)code=genCode();
+ if(S.squad)await leaveSquad(true);
+ try{await CAP.db.doc('squads/'+code).set({code,name,owner:CAP.me,ts:Date.now()});
+  await CAP.db.doc('squadMembers/'+did(code+'__'+CAP.me)).set({code,uid:CAP.me,ts:Date.now(),...memberPriv()});
+  S.squad=code;save();renderFeed();renderPages();toast('Squad started. Your code is '+code)}
+ catch(e){toast('You need Contributor access to start a squad')}}
+async function joinSquad(raw){
+ if(!CAP.db||!CAP.me)return toast('Sign in on claude.ai to join a squad');
+ const code=String(raw||'').toUpperCase().replace(/[^A-Z0-9]/g,'');const sq=squadOf(code);
+ if(!sq)return toast('No squad with code '+(code||'…')+'. Check the code and try again');
+ if(code===S.squad)return toast('You’re already in '+sq.name);
+ if(membersOf(code).filter(m=>m.uid!==CAP.me).length>=6)return toast('That squad is full. Squads hold 6 people');
+ if(S.squad)await leaveSquad(true);
+ try{await CAP.db.doc('squadMembers/'+did(code+'__'+CAP.me)).set({code,uid:CAP.me,ts:Date.now(),...memberPriv()});S.squad=code;pendingCode='';save();renderFeed();renderPages();toast('You joined '+sq.name)}
+ catch(e){toast('You need Contributor access to join a squad')}}
+async function leaveSquad(quiet){const c=S.squad;S.squad='';save();
+ if(CAP.db&&CAP.me&&c){try{await CAP.db.doc('squadMembers/'+did(c+'__'+CAP.me)).delete()}catch(e){}}
+ renderFeed();renderPages();if(!quiet)toast('You left the squad')}
+function toggleFriend(uid){S.friends=S.friends||[];const i=S.friends.indexOf(uid);if(i>=0)S.friends.splice(i,1);else S.friends.push(uid);save();renderFeed();toast(i>=0?'Removed from friends':'Added to friends')}
+function squadHTML(){
+ if(FEED.status==='off')return`<div class="empty">Squads need you signed in on claude.ai. Your own check-ins still work.</div>`;
+ const sq=S.squad&&squadOf(S.squad);
+ if(!sq){return`<div class="card"><b>Do your Firsts with a squad</b><p style="margin:4px 0 12px;color:var(--mute)">Up to 6 newcomers. When a squadmate finishes the same week’s First, you both get +25. Keep the whole squad going for a squad streak.</p>
+  <label class="lbl" for="sqName">Start a squad</label><div class="inrow"><input id="sqName" maxlength="32" placeholder="Brampton chai crew"><button class="btn sm" id="sqNew">Start</button></div>
+  <label class="lbl" for="sqCode" style="margin-top:16px">Have a code?</label><div class="inrow"><input id="sqCode" maxlength="8" placeholder="6-letter code" value="${esc(pendingCode)}" autocapitalize="characters" style="text-transform:uppercase;letter-spacing:.08em"><button class="btn sm" id="sqJoin">Join</button></div></div>
+  ${SOC.squads.some(s=>s.sample)?`<p class="sample" style="text-align:center">Try the sample squad code DESI26</p>`:''}`}
+ const ms=membersOf(sq.id).map(m=>({...m,st:statOf(m.uid)})).sort((a,b)=>(b.st.wk===S.week)-(a.st.wk===S.week)||b.st.pts-a.st.pts);
+ const n=ms.length,doneN=ms.filter(m=>m.st.wk===S.week).length,streak=n?Math.min(...ms.map(m=>m.st.wk===S.week?m.st.streak:Math.max(0,m.st.streak-1))):0;
+ return`<div class="squad"><div class="sqhd"><b class="wide">${esc(sq.name)}</b><div class="sqcode" title="Squad code"><b>${esc(sq.id)}</b></div></div>
+  <div class="bar"><i style="width:${n?doneN/n*100:0}%"></i></div><small style="color:#DCD3D4">${doneN} of ${n} finished Week ${S.week}: ${esc(PINS[0].name)}</small>
+  <div class="sqstats"><span><b>${streak} ${streak===1?'week':'weeks'}</b>Squad streak</span><span><b>+25 each</b>Together bonus</span><span><b>${n} of 6</b>Members</span></div></div>
+ <div class="card">${ms.map(m=>{const me=m.uid===CAP.me,nm=me?'You':nameOf(m),ok=m.st.wk===S.week;return`<div class="rw"><span class="av">${esc(initials(nm))}</span><div><b>${esc(nm)}</b><small class="${ok?'ok':''}">${ok?'Week '+S.week+' done':'Not done this week'}</small></div><span class="sp"></span>${!me&&!ok&&m.nudge!==false?`<button class="btn sm ghost" data-nudge="${esc(m.uid)}">Nudge</button>`:`<span class="cost">${m.hidePts&&!me?'Points hidden':esc(fmt(m.st.pts))}</span>`}</div>`}).join('')}</div>
+ <div class="row" style="gap:10px"><button class="btn ghost" id="sqCopy">Copy invite</button><button class="btn ghost" id="sqLeave">Leave squad</button></div>`}
+function wireSquad(pg){
+ const nb=pg.querySelector('#sqNew');if(nb)nb.onclick=()=>createSquad($('#sqName').value);
+ const jb=pg.querySelector('#sqJoin');if(jb)jb.onclick=()=>joinSquad($('#sqCode').value);
+ const sc=pg.querySelector('#sqCode');if(sc)sc.onkeydown=e=>{if(e.key==='Enter')joinSquad(sc.value)};
+ const cp=pg.querySelector('#sqCopy');if(cp)cp.onclick=()=>{const sq=squadOf(S.squad);const msg=`Join my Coca-Cola Experiences squad "${sq?sq.name:''}" with code ${S.squad}: ${location.href.split('#')[0]}#squad=${S.squad}`;navigator.clipboard?.writeText(msg).then(()=>toast('Invite copied'),()=>toast('Copy blocked. Your code is '+S.squad))};
+ const lv=pg.querySelector('#sqLeave');if(lv)lv.onclick=()=>leaveSquad();
+ pg.querySelectorAll('[data-nudge]').forEach(b=>b.onclick=()=>{const m=SOC.members.find(x=>x.uid===b.dataset.nudge)||{uid:b.dataset.nudge};const msg=`Hey ${nameOf(m).split(' ')[0]}, our squad needs you for Week ${S.week}: ${PINS[0].name} at ${PINS[0].where}. Let’s go together?`;navigator.clipboard?.writeText(msg).then(()=>toast('Nudge copied. Send it in your group chat'),()=>toast('Copy blocked in this view'))})}
+function togetherBonus(){
+ if(!S.squad||S.togetherWk===S.week)return null;
+ const mates=membersOf(S.squad).filter(m=>m.uid!==CAP.me&&statOf(m.uid).wk===S.week);
+ if(!mates.length)return null;S.togetherWk=S.week;S.pts+=25;save();hud();
+ return mates.map(m=>nameOf(m).split(' ')[0])}
+
+// ---------- events ----------
+const HR=3600e3;
+function at(dd,h,m){const d=new Date();d.setDate(d.getDate()+dd);d.setHours(h,m||0,0,0);return +d}
+const T0=Date.now();
+const EVENTS=[
+ {id:'e-cricket',pin:'h1',title:'Cricket watch party',start:T0-40*60e3,dur:3.5*HR,cap:80,going:36,here:29,pts:50,what:'Same match, same Coke. Big screen, chai and cold drinks. Bring someone from your squad.'},
+ {id:'e-skate',pin:'h2',title:'Bhangra skate night',start:at(1,20),dur:3*HR,cap:120,going:59,here:0,pts:50,what:'Skates to borrow, music on, first-timers welcome. Volunteers teach you to stop before the boards.'},
+ {id:'e-friendsgiving',pin:'h3',title:'Desi Friendsgiving potluck',start:at(3,18,30),dur:3*HR,cap:40,going:37,here:0,pts:50,what:'Bring one dish from home, try a turkey for the first time. Coca-Cola and plates provided.'},
+ {id:'e-jobs',pin:'h4',title:'Newcomer jobs and chai night',start:at(6,18),dur:2*HR,cap:150,going:22,here:0,pts:50,what:'Meet local employers hiring part-time and co-op roles. Resume tips from students who arrived last year.'}];
+const pinOf=e=>PINS.find(p=>p.id===e.pin);
+for(const e of EVENTS){const p=pinOf(e);if(p){e.where=p.where;p.ev=e.id}}
+const isLive=e=>Date.now()>=e.start&&Date.now()<e.start+e.dur;
+const isOver=e=>Date.now()>=e.start+e.dur;
+const tfmt=t=>new Date(t).toLocaleTimeString('en-CA',{hour:'numeric',minute:'2-digit'}).replace(/\./g,'');
+function whenOf(e){if(isLive(e))return'Live now until '+tfmt(e.start+e.dur);const d=new Date(e.start),days=Math.round((new Date(d).setHours(0,0,0,0)-new Date().setHours(0,0,0,0))/864e5);
+ return(days===0?'Today':days===1?'Tomorrow':d.toLocaleDateString('en-CA',{weekday:'long'}))+' at '+tfmt(e.start)}
+const mineRsvp=e=>(S.rsvp||[]).includes(e.id);
+const rsvpsOf=e=>SOC.rsvps.filter(r=>r.eid===e.id&&r.uid!==CAP.me);
+const goingOf=e=>e.going+rsvpsOf(e).length+(mineRsvp(e)?1:0);
+const hereOf=e=>e.here+rsvpsOf(e).filter(r=>r.in).length+((S.doorIn||[]).includes(e.id)?1:0);
+function squadGoing(e){if(!S.squad)return[];const ids=new Set(membersOf(S.squad).map(m=>m.uid));return rsvpsOf(e).filter(r=>ids.has(r.uid)&&!r.hidden)}
+for(const e of EVENTS){const p=pinOf(e);if(p){Object.defineProperty(p,'when',{get:()=>whenOf(e),configurable:true});Object.defineProperty(p,'going',{get:()=>goingOf(e),configurable:true})}}
+const EVS={mode:'up',open:null};
+function avs(list){return list.length?`<span class="avs">${list.slice(0,4).map(r=>`<span class="av" title="${esc(nameOf(r))}">${esc(initials(nameOf(r)))}</span>`).join('')}</span>`:''}
+function renderEvents(){
+ const pg=$('#pg-events');if(!pg)return;
+ const L=EVENTS.filter(e=>!isOver(e)&&(EVS.mode==='up'||mineRsvp(e))).sort((a,b)=>a.start-b.start);
+ const nMine=EVENTS.filter(e=>mineRsvp(e)&&!isOver(e)).length;
+ pg.innerHTML=`<header class="ph"><h2>Events</h2><p>Meet other newcomers in person. RSVP, then check in at the door for +50.</p>
+ <div class="seg" role="group" aria-label="Events view"><button data-evm="up" aria-pressed="${EVS.mode==='up'}">Upcoming</button><button data-evm="mine" aria-pressed="${EVS.mode==='mine'}">Going (${nMine})</button></div></header>
+ ${L.length?'<div class="list">'+L.map(e=>{const d=new Date(e.start),g=goingOf(e),sqg=squadGoing(e),live=isLive(e);return`<button class="ev ${live?'live':''}" data-ev="${e.id}"><span class="stub"><small>${d.toLocaleDateString('en-CA',{weekday:'short'}).replace('.','')}</small><b>${live?'Live':d.getDate()}</b></span><span class="body"><b>${esc(e.title)}</b><small>${esc(whenOf(e))}</small><small>${esc(e.where)}</small><span class="meta">${live?`<span class="live-b">${hereOf(e)} here now</span>`:`<span class="capbar"><i style="width:${Math.min(100,g/e.cap*100)}%"></i></span><span>${g>=e.cap?'Full, waitlist open':g+' going'}</span>`}${avs(sqg)}${mineRsvp(e)?'<span class="mine-b">You’re going</span>':''}</span></span></button>`}).join('')+'</div>':`<div class="empty">${EVS.mode==='mine'?'You haven’t RSVP’d to anything yet. Pick an event from Upcoming.':'No events this week. New ones go up every Monday.'}</div>`}`;
+ pg.querySelectorAll('[data-evm]').forEach(b=>b.onclick=()=>{EVS.mode=b.dataset.evm;renderEvents()});
+ pg.querySelectorAll('[data-ev]').forEach(b=>b.onclick=()=>openEvent(EVENTS.find(e=>e.id===b.dataset.ev)))}
+function openEvent(e){EVS.open=e;drawEvSheet()}
+function drawEvSheet(){
+ const e=EVS.open;if(!e)return;const p=pinOf(e),live=isLive(e),mine=mineRsvp(e),inDoor=(S.doorIn||[]).includes(e.id),g=goingOf(e),full=g>=e.cap&&!mine,sqg=squadGoing(e);
+ const near=p&&dist(p)<=RANGE;
+ let main;
+ if(inDoor)main='<button class="btn" disabled>Checked in. +'+e.pts+' pts added</button>';
+ else if(mine&&live)main=near?'<button class="btn" id="evDoor">Check in at the door</button>':'<button class="btn" id="evWalk">Walk there to check in</button>';
+ else if(mine)main='<button class="btn ghost" id="evCancel">Cancel my RSVP</button>';
+ else main=`<button class="btn" id="evGo">${full?'Join the waitlist':'I’m going'}</button>`;
+ sheet(`<span class="tag purple" data-evsheet>${live?'Happening now':'Event'}</span><h3 id="shT">${esc(e.title)}</h3><div style="color:var(--mute)">${esc(e.where)}</div>
+ <div class="facts"><span><b>${esc(whenOf(e))}</b></span><span><b>${live?hereOf(e)+' here':g+' of '+e.cap}</b>${live?'':' going'}</span><span><b>+${e.pts}</b> pts at the door</span></div>
+ <p style="margin:0 0 12px">${esc(e.what)}</p>
+ ${sqg.length?`<div class="row" style="margin:0 0 14px;gap:10px">${avs(sqg)}<small style="color:var(--mute)">${esc(sqg.map(r=>nameOf(r).split(' ')[0]).join(' and '))} from your squad ${sqg.length===1?'is':'are'} going</small></div>`:''}
+ ${mine&&!live&&!inDoor?'<p class="ok" style="margin:0 0 12px">You’re going. Check in at the door when it starts.</p>':''}
+ ${main}<div class="row" style="gap:10px;margin-top:10px"><button class="btn ghost" id="evCal">Remind me</button><button class="btn ghost" id="evMap">Show on map</button></div>`);
+ const b=id=>$('#'+id);
+ if(b('evGo'))b('evGo').onclick=()=>rsvp(e,true);
+ if(b('evCancel'))b('evCancel').onclick=()=>rsvp(e,false);
+ if(b('evWalk'))b('evWalk').onclick=()=>{EVS.open=null;walkTo(p)};
+ if(b('evDoor'))b('evDoor').onclick=()=>doorTicket(e);
+ b('evCal').onclick=()=>calendar(e);
+ b('evMap').onclick=()=>{EVS.open=null;closeSheet();tab('map');cam.x=p.x;cam.y=p.y+80}}
+function walkTo(p){closeSheet();const d=dist(p);if(d<=RANGE)return;const k=(d-RANGE*.6)/d;tab('map');tgt={x:AV.x+(p.x-AV.x)*k,y:AV.y+(p.y-AV.y)*k,pin:p};cam.x=AV.x;cam.y=AV.y+80;toast('Walking… keep the app open')}
+async function rsvp(e,yes){
+ S.rsvp=(S.rsvp||[]).filter(x=>x!==e.id);if(yes)S.rsvp.push(e.id);save();
+ if(CAP.db&&CAP.me){const ref=CAP.db.doc('rsvps/'+did(e.id+'__'+CAP.me));try{yes?await ref.set({eid:e.id,uid:CAP.me,in:false,hidden:!S.rsvpVis,ts:Date.now()}):await ref.delete()}catch(err){}}
+ toast(yes?(goingOf(e)>e.cap?'You’re on the waitlist. We’ll text you if a spot opens':'You’re going. Check in at the door for +'+e.pts):'RSVP cancelled');
+ drawEvSheet();renderEvents()}
+function qrCells(seed){let cells='';const r=(s=>()=>(s=(s*48271)%2147483647)/2147483647)(seed%2147483646+1);
+ for(let y=0;y<21;y++)for(let x=0;x<21;x++){const f=(x<7&&y<7)||(x>13&&y<7)||(x<7&&y>13);const k=f?((x%14===0||x%14===6||y%14===0||y%14===6)||(x%14>=2&&x%14<=4&&y%14>=2&&y%14<=4)):r()<.5;cells+=`<i class="${k?'k':''}"></i>`}return cells}
+function doorTicket(e){
+ const seed=[...(e.id+(CAP.me||'me'))].reduce((a,c)=>a*31+c.charCodeAt(0)>>>0,7),code='EV-'+(seed%1679616).toString(36).toUpperCase().padStart(4,'0');
+ sheet(`<span class="tag purple">Door ticket</span><h3 id="shT">${esc(e.title)}</h3><p style="margin:0;color:var(--mute)">Show this at the door. Staff scan it to check you in. Works once, tonight only.</p><div class="qr" aria-label="Your door ticket QR code">${qrCells(seed)}</div><div style="text-align:center;font:700 22px var(--f);letter-spacing:.04em;margin-bottom:14px">${code}</div><button class="btn" id="evScan">Door staff scanned it (demo)</button><button class="btn ghost" id="later" style="margin-top:10px">Back</button>`);
+ $('#later').onclick=drawEvSheet;
+ $('#evScan').onclick=async()=>{if((S.doorIn||[]).includes(e.id))return;S.doorIn=[...(S.doorIn||[]),e.id];S.pts+=e.pts;save();hud();renderPages();
+  if(CAP.db&&CAP.me){try{await CAP.db.doc('rsvps/'+did(e.id+'__'+CAP.me)).set({eid:e.id,uid:CAP.me,in:!!S.liveVis,hidden:!S.rsvpVis,ts:Date.now()})}catch(err){}}
+  toast('Checked in. +'+e.pts+' pts');drawEvSheet();renderEvents()}}
+async function calendar(e){
+ const f=t=>new Date(t).toISOString().replace(/[-:]/g,'').replace(/\.\d+/,'');
+ const txt=['BEGIN:VCALENDAR','VERSION:2.0','PRODID:-//Coca-Cola Experiences BU111//EN','BEGIN:VEVENT','UID:'+e.id+'-'+Math.floor(e.start/1e5)+'@cce-bu111','DTSTAMP:'+f(Date.now()),'DTSTART:'+f(e.start),'DTEND:'+f(e.start+e.dur),'SUMMARY:'+e.title,'LOCATION:'+e.where.replace(/([,;])/g,'\\$1'),'DESCRIPTION:Coca-Cola Experiences event. Check in at the door for +'+e.pts+' pts.','BEGIN:VALARM','TRIGGER:-PT2H','ACTION:DISPLAY','DESCRIPTION:'+e.title+' starts in 2 hours','END:VALARM','END:VEVENT','END:VCALENDAR'].join('\r\n');
+ const blob=new Blob([txt],{type:'text/calendar'});
+ if(CAP.dl){try{await CAP.dl.save({filename:e.id+'.ics',data:blob});toast('Calendar file saved. Open it to add the event');return}catch(err){}}
+ const a=document.createElement('a');a.href=URL.createObjectURL(blob);a.download=e.id+'.ics';document.body.appendChild(a);a.click();a.remove();toast('Calendar file downloaded')}
+// live attendance layer, drawn by the map under the pins
+function drawLive(t){
+ for(const e of EVENTS){if(!isLive(e))continue;const p=pinOf(e);if(!p)continue;const[sx,sy]=w2s(p.x,p.y);if(sx<-120||sx>VW+120||sy<-120||sy>VH+120)continue;
+  const n=hereOf(e);
+  if(S.heat){const R=(40+Math.min(80,n*1.6))*Z,g=cx.createRadialGradient(sx,sy,0,sx,sy,R);g.addColorStop(0,'rgba(228,0,43,.45)');g.addColorStop(.6,'rgba(242,162,12,.25)');g.addColorStop(1,'rgba(242,162,12,0)');cx.fillStyle=g;cx.beginPath();cx.arc(sx,sy,R,0,7);cx.fill()}
+  for(let k=0;k<2;k++){const ph=((t*.6+k*.5)%1);cx.strokeStyle=`rgba(10,102,209,${.5*(1-ph)})`;cx.lineWidth=2.5;cx.beginPath();cx.arc(sx,sy,16+ph*46,0,7);cx.stroke()}
+  const txt=`Live: ${n} here`;cx.font='700 12px system-ui, -apple-system, Segoe UI, Roboto, sans-serif';const w=cx.measureText(txt).width+22,y=sy-70;
+  cx.fillStyle='#0A66D1';cx.beginPath();cx.roundRect(sx-w/2,y-11,w,22,11);cx.fill();
+  cx.fillStyle='#fff';cx.beginPath();cx.arc(sx-w/2+11,y,3.5,0,7);cx.fill();
+  cx.textAlign='center';cx.fillText(txt,sx+5,y+4)}}
+
+
+// ---------- Firebase backend (used when firebase-config.js sets window.FIREBASE_CONFIG and the app runs outside claude.ai) ----------
+function loadScript(src){return new Promise((ok,no)=>{const t=document.createElement('script');t.src=src;t.onload=ok;t.onerror=()=>no(new Error('Couldn’t load '+src));document.head.appendChild(t)})}
+async function firebaseCaps(){
+ const B='https://cdn.jsdelivr.net/npm/firebase@10.14.1/';
+ try{
+  for(const f of ['firebase-app-compat.js','firebase-auth-compat.js','firebase-firestore-compat.js','firebase-storage-compat.js','firebase-functions-compat.js'])await loadScript(B+f);
+  const app=firebase.initializeApp(window.FIREBASE_CONFIG),auth=firebase.auth(),fs=firebase.firestore(),st=firebase.storage();
+  const fns=app.functions(window.FIREBASE_REGION||'northamerica-northeast1');
+  await new Promise(r=>{const off=auth.onAuthStateChanged(()=>{off();r()})});
+  if(!auth.currentUser)await auth.signInAnonymously();
+  const saveProfile=u=>u&&u.displayName?fs.doc('profiles/'+u.uid).set({uid:u.uid,name:u.displayName,ts:Date.now()},{merge:true}).catch(()=>{}):null;
+  saveProfile(auth.currentUser);
+  const user={provider:'firebase',
+   id:async()=>auth.currentUser&&auth.currentUser.uid,
+   isAnon:()=>!!(auth.currentUser&&auth.currentUser.isAnonymous),
+   profiles:async ids=>{const out={};await Promise.all(ids.map(async i=>{try{const d=await fs.doc('profiles/'+i).get();if(d.exists)out[i]={name:d.data().name||''}}catch(e){}}));return out},
+   canEdit:async()=>{try{return (await auth.currentUser.getIdTokenResult()).claims.staff===true}catch(e){return false}},
+   signIn:async()=>{const p=new firebase.auth.GoogleAuthProvider(),cur=auth.currentUser;let r;
+    try{r=cur&&cur.isAnonymous?await cur.linkWithPopup(p):await auth.signInWithPopup(p)}
+    catch(e){if(e.code==='auth/credential-already-in-use'&&e.credential)r=await auth.signInWithCredential(e.credential);else throw e}
+    await saveProfile(r.user);return r.user}};
+  const assets={upload:async blob=>{const ref=st.ref('posts/'+auth.currentUser.uid+'/'+Date.now()+'.jpg');await ref.put(blob,{contentType:blob.type||'image/jpeg'});return{id:await ref.getDownloadURL()}}};
+  CAP.backend='firebase';CAP.fn=name=>fns.httpsCallable(name);
+  return [fs,user,assets]}
+ catch(e){console.error(e);toast('Couldn’t reach Firebase. Your check-ins still work on this phone');return [null,null,null]}}
+const imgSrc=v=>!v?'':/^https:\/\/firebasestorage\.googleapis\.com\//.test(v)?v:/^seed\/[a-z0-9_-]+\.jpg$/.test(v)?v:/^[A-Za-z0-9_-]+$/.test(v)?'/_blob/'+v:'';
+// server-side fraud signals on Firebase (other people's checks stay private); direct queries on claude.ai
+async function fraudSignals(lot,dev){
+ if(CAP.fn){try{return (await CAP.fn('fraudSignals')({lot:lot||null,device:dev})).data}catch(e){return null}}
+ if(!CAP.db)return null;
+ try{const o={lotClaims:0,lotMine:false,devAccounts:1,mine24:0};
+  if(lot){const s=await CAP.db.collection('checks').where('lot','==',lot).limit(60).get();const u=new Set(s.docs.map(d=>d.data().uid));o.lotClaims=u.size;o.lotMine=u.has(CAP.me)}
+  const s2=await CAP.db.collection('checks').where('device','==',dev).limit(60).get();o.devAccounts=new Set(s2.docs.map(d=>d.data().uid).concat([CAP.me])).size;
+  const s3=await CAP.db.collection('checks').where('uid','==',CAP.me||'-').orderBy('ts','desc').limit(10).get();o.mine24=s3.docs.filter(d=>Date.now()-(+d.data().ts)<864e5).length;return o}
+ catch(e){return null}}
+
+// ---------- boot ----------
+hud();syncHeat();renderPages();if(S.onb)onboard();else{$('#onb').style.display='none';$('#coach').style.opacity=S.weekDone?0:1}
+if(location.hash==='#invite')toast('You were invited! Finish Week 1 and you both get +50');
+{const hm=location.hash.match(/squad=([A-Za-z0-9]{6})/);if(hm){pendingCode=hm[1].toUpperCase();FEED.mode='squad';tab('feed');toast('Join the squad with code '+pendingCode)}}
+$('#evBtn').onclick=()=>tab('events');renderEvents();
+requestAnimationFrame(draw);
+(async()=>{
+ let db,user,sample=null,assets,dl=null;
+ if(window.FIREBASE_CONFIG&&!window.claude){[db,user,assets]=await firebaseCaps()}
+ else [db,user,sample,assets,dl]=await Promise.all(['db','user','sample','assets','downloads'].map(use));
+ Object.assign(CAP,{db,user,sample,assets,dl});
+ if(sample&&sample.limits){try{CAP.imgs=!!(await sample.limits()).images}catch(e){}}
+ if(user){try{CAP.me=await user.id()}catch(e){}if(CAP.me)names([CAP.me])}
+ subscribeFeed();subscribeSocial();syncPlayer();renderPages();renderEvents();cnnRestore().then(()=>renderPages())})();
+}
+</script>
+</body>
+</html>

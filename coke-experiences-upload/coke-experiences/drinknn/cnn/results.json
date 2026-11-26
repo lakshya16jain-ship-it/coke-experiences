@@ -1,0 +1,97 @@
+{
+ "labels": [
+  "Coke can or bottle",
+  "Other drink",
+  "Nothing"
+ ],
+ "report": {
+  "Coke can or bottle": {
+   "precision": 0.8289473684210527,
+   "recall": 0.7974683544303798,
+   "f1-score": 0.8129032258064516,
+   "support": 79.0
+  },
+  "Other drink": {
+   "precision": 0.898936170212766,
+   "recall": 0.9629629629629629,
+   "f1-score": 0.9298486932599724,
+   "support": 351.0
+  },
+  "Nothing": {
+   "precision": 0.9955156950672646,
+   "recall": 0.9061224489795918,
+   "f1-score": 0.9487179487179487,
+   "support": 245.0
+  },
+  "accuracy": 0.922962962962963,
+  "macro avg": {
+   "precision": 0.9077997445670277,
+   "recall": 0.8888512554576448,
+   "f1-score": 0.897156622594791,
+   "support": 675.0
+  },
+  "weighted avg": {
+   "precision": 0.9257996787280354,
+   "recall": 0.922962962962963,
+   "f1-score": 0.9230105831242333,
+   "support": 675.0
+  }
+ },
+ "confusion": [
+  [
+   63,
+   15,
+   1
+  ],
+  [
+   13,
+   338,
+   0
+  ],
+  [
+   0,
+   23,
+   222
+  ]
+ ],
+ "by_source": {
+  "jetson/Coke can or bottle": [
+   0.953,
+   43
+  ],
+  "vino/Coke can or bottle": [
+   1.0,
+   10
+  ],
+  "vino/Other drink": [
+   1.0,
+   10
+  ],
+  "bev/Coke can or bottle": [
+   0.462,
+   26
+  ],
+  "bev/Other drink": [
+   0.96,
+   321
+  ],
+  "grocery/Other drink": [
+   1.0,
+   20
+  ],
+  "bev/Nothing": [
+   0.914,
+   140
+  ],
+  "trashnet/Nothing": [
+   0.842,
+   57
+  ],
+  "grocery/Nothing": [
+   0.958,
+   48
+  ]
+ },
+ "n_train": 2613,
+ "n_test": 675
+}

@@ -1,0 +1,20 @@
+# Builds an installable Android APK in GitHub's cloud, so nobody needs Android Studio.
+# Run it from the Actions tab (Run workflow), then download the APK from the run's Artifacts.
+name: Android APK
+on: { workflow_dispatch: {} }
+jobs:
+  apk:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with: { node-version: 20 }
+      - uses: actions/setup-java@v4
+        with: { distribution: temurin, java-version: 21 }
+      - uses: android-actions/setup-android@v3
+      - run: node scripts/build.mjs
+      - run: npm i --no-save @capacitor/cli@7 @capacitor/core@7 @capacitor/android@7
+      - run: npx cap add android && node scripts/cap-permissions.mjs && npx cap sync android
+      - run: cd android && ./gradlew assembleDebug
+      - uses: actions/upload-artifact@v4
+        with: { name: firsts-debug-apk, path: android/app/build/outputs/apk/debug/app-debug.apk }

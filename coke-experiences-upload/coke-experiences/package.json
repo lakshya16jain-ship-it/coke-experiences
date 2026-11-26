@@ -1,0 +1,24 @@
+{
+  "name": "coca-cola-experiences",
+  "version": "1.0.0",
+  "private": true,
+  "description": "BU111 Live Case #6 prototype: a Coca-Cola loyalty app for Gen Z newcomers from India, with DrinkNN purchase verification.",
+  "type": "module",
+  "scripts": {
+    "build": "node scripts/build.mjs",
+    "start": "npm run build && npx --yes serve public -l 5173",
+    "deploy": "npm run build && npx --yes firebase-tools deploy",
+    "seed": "node scripts/seed.mjs",
+    "make-staff": "node scripts/make-staff.mjs",
+    "cap:android": "npm run build && npx cap add android && node scripts/cap-permissions.mjs && npx cap sync android",
+    "cap:ios": "npm run build && npx cap add ios && node scripts/cap-permissions.mjs && npx cap sync ios",
+    "cap:permissions": "node scripts/cap-permissions.mjs"
+  },
+  "devDependencies": {
+    "firebase-admin": "^12.6.0",
+    "@capacitor/cli": "^7.0.0",
+    "@capacitor/core": "^7.0.0",
+    "@capacitor/android": "^7.0.0",
+    "@capacitor/ios": "^7.0.0"
+  }
+}

@@ -1,0 +1,7 @@
+{
+  "appId": "ca.bu111.firsts",
+  "appName": "Firsts",
+  "webDir": "public",
+  "android": { "allowMixedContent": false },
+  "ios": { "contentInset": "always" }
+}
