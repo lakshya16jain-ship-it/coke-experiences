@@ -9,10 +9,34 @@ const ICON={check:'<svg viewBox="0 0 24 24" width="16" height="16" fill="none" s
 // ---------- state ----------
 const DEF={pts:1240,done:11,week:12,streak:4,weekDone:false,spots:[],heat:false,onb:true,share:true,entries:0,receipts:[],myPosts:[],invites:0,aiOk:true,board:true,coarse:true,family:false,squad:'',friends:[],rsvp:[],doorIn:[],togetherWk:0,squadOnly:false,sqPts:true,nudgeOk:true,rsvpVis:true,liveVis:true};
 let S;try{S=Object.assign({},DEF,JSON.parse(localStorage.getItem('cce2')||'{}'))}catch(e){S={...DEF}}
-const save=()=>{try{localStorage.setItem('cce2',JSON.stringify(S))}catch(e){}syncPlayer()};
+function demoCampaignWeek(now = new Date()) {
+  const date = new Intl.DateTimeFormat('en-CA', {
+    timeZone: 'America/Toronto', year: 'numeric', month: '2-digit', day: '2-digit'
+  }).formatToParts(now);
+  const get = name => Number(date.find(part => part.type === name).value);
+  const days = (Date.UTC(get('year'), get('month') - 1, get('day')) - Date.UTC(2026, 8, 7)) / 86_400_000;
+  return Math.min(52, Math.max(1, 1 + Math.floor(days / 7)));
+}
+if (S.week !== demoCampaignWeek()) {
+  S.week = demoCampaignWeek();
+  S.weekDone = false;
+}
+const save=()=>{try{localStorage.setItem('cce2',JSON.stringify(S))}catch(e){}saveCloudPreferences();syncPlayer()};
 const toast=m=>{const t=$('#toast');t.textContent=m;t.classList.add('show');clearTimeout(toast.t);toast.t=setTimeout(()=>t.classList.remove('show'),2400)};
 const fmt=n=>Number(n).toLocaleString('en-CA');
-function hud(){$('#pts').textContent=fmt(S.pts);$('#streak').textContent=S.streak}
+function hud(){
+  $('#pts').textContent=fmt(CAP.fn?(CAP.verifiedBalance??0):S.pts);
+  $('#streak').textContent=S.streak;
+  const card=$('#weekCard');
+  const week=CAP.fn?CAP.activeWeek:S.week;
+  const first=firstForWeek(week);
+  $('#homeWhere').textContent=week?'Brampton · Week '+week:'Brampton';
+  if(first){
+    card.querySelector('.t').textContent=first;
+    card.querySelector('[data-week-description]').textContent='Week '+week+' · Brampton';
+    card.setAttribute('aria-label','Week '+week+': '+first);
+  }
+}
 const abs=p=>new URL(p,location.href).href;
 const ago=ts=>{const m=Math.round((Date.now()-ts)/60000);return m<1?'just now':m<60?m+' min ago':m<1440?Math.round(m/60)+' h ago':Math.round(m/1440)+' d ago'};
 
@@ -20,8 +44,66 @@ const ago=ts=>{const m=Math.round((Date.now()-ts)/60000);return m<1?'just now':m
 const CAP={db:null,user:null,sample:null,assets:null,dl:null,me:null,imgs:false};
 const use=n=>(window.claude&&claude.use)?claude.use(n).catch(()=>null):Promise.resolve(null);
 
-const FIRSTS=[['Fall',['Desi grocery run','Butter chicken poutine','Gerrard India Bazaar','Fall colours hike','Apple picking','Garba night','Dussehra mela','Halloween','Diwali in Canada','Desi hockey night','Desi street-food crawl','First snowfall walk','Langar at a gurdwara']],
-['Winter',['Skate to Bollywood','Bollywood movie night','Christmas, desi style','New Year’s countdown','Tobogganing','Lohri and Sankranti','Indoor cricket','Republic Day brunch','Live hockey game','Chaat and the big game','Family Day call home','Bhangra class','Sangeet night']],
-['Spring',['Eid night market','Dosa brunch','Holi colours','IPL opening night','Ugadi and Gudi Padwa','Vaisakhi parade','Sugar shack','Cricket in the park','Cook Maa’s recipe','Bike share ride','Grow a desi garden','Victoria Day fireworks','IPL final party']],
-['Summer',['Mango season','Patio chai night','Beach day','Canada Day in a kurta','Campfire chai','Niagara Falls','Chai and pakora picnic','Desi summer mela','Carnival','India Day parade','Rakhi with new family','Janmashtami','One Year Canadian']]];
+const FIRSTS=[
+  ["Fall",["Visit an Indian Store","Visit Tim Hortons","First poutine","Watch an IPL match","First Thanksgiving","First fall colours","First Diwali in Canada","First Halloween","Buy Maple Syrup","Visit Costco","Visit Canadian Tire","First hockey on TV","Visit a Biryani Restaurant"]],
+  ["Winter",["First snowfall","First snowman","Go Ice Skating","First hockey game","Watch a Bollywood Movie","First New Year’s countdown","First Lohri bonfire","First BeaverTail","First snow day","First winter boots","First tobogganing","Visit a North Indian Restaurant","First Family Day"]],
+  ["Spring",["First maple taffy","First Holi in Canada","First reading-week trip","First cherry blossoms","Visit a South Indian Restaurant","First playoff watch party","First Vaisakhi parade","First exam study group","First island ferry","First farmers’ market","First Victoria Day fireworks","Buy Magic Masala Lays","First convocation"]],
+  ["Summer",["First Canada Day","First beach day","First Niagara trip","First camping night","Eat a Mango","First summer fair","First Caribbean Carnival","First games night","Drink Chai","First Blue Jays game","First outdoor movie","First road trip","One Year Canadian party"]]
+];
+const firstForWeek=week=>FIRSTS.flatMap(([,firsts])=>firsts)[week-1];
+const FIRST_EVIDENCE = [
+  "Indian grocery storefront or the groceries bought during the visit",
+  "Tim Hortons storefront, counter, or branded order",
+  "Poutine with fries, cheese curds, and gravy",
+  "IPL watch-party setting with cricket match context",
+  "Thanksgiving meal or gathering",
+  "Fall foliage at an outing",
+  "Diyas, rangoli, or a Diwali gathering",
+  "Costume, pumpkins, or Halloween decorations",
+  "Maple syrup packaging and shopping context",
+  "Costco storefront, cart, or membership-store setting",
+  "Canadian Tire storefront or in-store context",
+  "Hockey game visible in a genuine watch-party setting",
+  "Biryani meal or the restaurant storefront",
+  "New snow at the place of the outing",
+  "A newly built snowman outdoors",
+  "Ice skates at an active skating rink",
+  "A live hockey rink or spectator area",
+  "Bollywood cinema ticket or visit context",
+  "Time and gathering context for a New Year’s countdown",
+  "A supervised bonfire at a Lohri gathering",
+  "A BeaverTail pastry or branded venue",
+  "Distinct snow-day activity or weather context",
+  "Winter boots and their shopping or use context",
+  "Toboggan and snowy hill",
+  "North Indian restaurant storefront or meal",
+  "A Family Day activity or gathering",
+  "Maple taffy on snow, stick, or sugar-shack setting",
+  "Holi event setting or coloured powder celebration",
+  "A travel setting from the reading-week outing",
+  "Flowering cherry trees at the outing",
+  "South Indian restaurant storefront or meal",
+  "Playoff viewing setting with game context",
+  "Vaisakhi parade setting, floats, or event signage",
+  "An in-person or online study session with coursework context",
+  "Ferry boarding, deck, or terminal",
+  "Farmers’ market stalls or market signage",
+  "Victoria Day fireworks or named event venue",
+  "Magic Masala Lay’s packaging with shopping context",
+  "Convocation setting, gown, or venue",
+  "Canada Day gathering, fireworks, or event signage",
+  "Beach outing with shoreline context",
+  "Niagara Falls, Niagara-area attraction, or trip context",
+  "Campsite, tent, or overnight camping setting",
+  "A mango cut, served, or ready to eat",
+  "Summer fair rides, stalls, or event signage",
+  "Caribbean Carnival route, performers, or event signage",
+  "Board games or a group gaming setting",
+  "Chai in a cup or the preparation scene",
+  "Blue Jays venue, ticket, or live game setting",
+  "Outdoor movie screen with viewing area context",
+  "A road-trip stop, destination, or travel context",
+  "The one-year celebration gathering or venue"
+];
+const evidenceForWeek=week=>FIRST_EVIDENCE[week-1];
 

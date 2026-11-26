@@ -25,3 +25,9 @@ exports.fraudSignals = onCall({ region: 'northamerica-northeast1' }, async (req)
   out.mine24 = day.size;                 // check-ins in the last 24 hours
   return out;
 });
+
+Object.assign(exports, require('./openings'));
+
+Object.assign(exports, require('./events'));
+
+Object.assign(exports, require('./firsts'));

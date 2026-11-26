@@ -9,6 +9,26 @@ service cloud.firestore {
     function ownsDoc() { return signedIn() && resource.data.uid == me(); }
     function inSquad(code) { return exists(/databases/$(database)/documents/squadMembers/$(code + '__' + me())); }
 
+    match /campaignWeeks/{week} {
+      allow read: if signedIn();
+    }
+    match /campaignEvents/{event} {
+      allow read: if signedIn();
+    }
+    match /accountPreferences/{uid} {
+      allow read, delete: if signedIn() && me() == uid;
+      allow create, update: if signedIn() && me() == uid
+        && request.resource.data.keys().hasOnly([
+          'aiOk','board','coarse','family','share','squadOnly','sqPts','nudgeOk','rsvpVis','liveVis'
+        ]);
+    }
+    match /openingAccounts/{uid} {
+      allow read: if signedIn() && me() == uid;
+    }
+    match /openingAccounts/{uid}/stamps/{week} {
+      allow read: if signedIn() && me() == uid;
+    }
+
     match /profiles/{uid} {
       allow read: if signedIn();
       allow write: if signedIn() && uid == me();

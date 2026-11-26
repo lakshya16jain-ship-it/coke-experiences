@@ -1,6 +1,6 @@
 {
   "appId": "ca.bu111.firsts",
-  "appName": "Firsts",
+  "appName": "Coca-Cola Experiences",
   "webDir": "public",
   "android": { "allowMixedContent": false },
   "ios": { "contentInset": "always" }

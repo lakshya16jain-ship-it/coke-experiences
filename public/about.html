@@ -1,0 +1,49 @@
+<!doctype html>
+<html lang="en-CA">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="theme-color" content="#a80008">
+<title>About Coca-Cola Experiences</title>
+<style>
+@font-face{font-family:Unity;src:local("TCCC Unity Text Regular");font-weight:400;font-display:swap}
+@font-face{font-family:Unity;src:local("TCCC Unity Headline Bold");font-weight:700 900;font-display:swap}
+*{box-sizing:border-box}body{margin:0;background:#fff;color:#241819;font:16px/1.55 Unity,Arial,sans-serif}
+.wrap{width:min(100% - 40px,980px);margin:auto}
+header,.hero{background:#a80008;color:#fff}
+header .wrap{display:flex;justify-content:space-between;align-items:center;gap:12px;padding:16px 0}
+header strong{font-size:clamp(15px,4.4vw,20px)}
+a{color:inherit}a:focus-visible{outline:3px solid #1976d2;outline-offset:4px}
+.button{display:inline-block;text-decoration:none;background:white;color:#8f0009;font-weight:800;border-radius:8px;padding:12px 17px;white-space:nowrap}
+.hero .wrap{padding:clamp(48px,9vw,110px) 0}
+h1{font-size:clamp(44px,10vw,100px);line-height:.98;letter-spacing:-.035em;margin:0;max-width:12ch}
+.hero p{font-size:clamp(17px,3vw,23px);max-width:44ch;margin:24px 0}
+main section{padding:44px 0;border-bottom:1px solid #ebdfe0}
+h2{font-size:clamp(26px,6vw,42px);line-height:1.1;letter-spacing:-.025em;margin:0 0 14px}
+ol{padding:0;list-style:none;counter-reset:step;margin:0}
+li{display:grid;grid-template-columns:36px 1fr;gap:14px;counter-increment:step;padding:15px 0;border-bottom:1px solid #ebdfe0}
+li:last-child{border-bottom:0}li:before{content:counter(step);color:#a80008;font-weight:800;font-size:20px}
+li p{margin:2px 0 0;max-width:55ch}
+footer{padding:24px 0;color:#625051;font-size:14px}
+</style>
+</head>
+<body>
+<header><div class="wrap"><strong>Coca-Cola Experiences</strong><a class="button" href="index.html">Open the app</a></div></header>
+<main>
+<section class="hero"><div class="wrap">
+<h1>Make Canada’s firsts yours.</h1>
+<p>A weekly Passport for newcomers to Canada. Try something new, share it with friends, and collect stamps as you go.</p>
+<a class="button" href="index.html">Open the app</a>
+</div></section>
+<section class="wrap">
+<h2>How the Passport works</h2>
+<ol>
+<li><div><strong>Try this week’s First.</strong><p>Find the activity in the app, from a first hockey watch party to a visit to an Indian grocery store.</p></div></li>
+<li><div><strong>Submit your proof.</strong><p>Add a photo of the activity and a dated receipt for a qualifying drink. A verified submission stamps your Passport.</p></div></li>
+<li><div><strong>Open a Coke with DrinkNN.</strong><p>Start a live check in the app. Keep the label and seal in frame as you open it. A verified opening earns 10 points when connected to the campaign.</p></div></li>
+</ol>
+</section>
+</main>
+<footer class="wrap">BU111 Live Case #6 student project. Independent of The Coca-Cola Company.</footer>
+</body>
+</html>

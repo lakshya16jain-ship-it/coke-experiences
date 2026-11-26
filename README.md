@@ -1,130 +1,76 @@
 # Coca-Cola Experiences
 
-A loyalty app prototype for Gen Z newcomers from India, built for **BU111 Live Case #6 (Coke Canada Bottling)** at Wilfrid Laurier University.
+Coca-Cola Experiences is a mobile loyalty app for newcomers to Canada. The Passport contains 52 weekly activities. A qualifying receipt and activity photo can earn a stamp. DrinkNN is a separate live camera-and-microphone check that awards 10 points for a verified opening.
 
-Every week there is a new Canadian First, many of them with an Indian twist: Garba night, Diwali in Canada, Lohri in the snow, butter chicken poutine. You walk to it on the map, share it over a Coca-Cola, and earn points toward rewards and a grand-prize trip home to India.
+This project was developed for Wilfrid Laurier University BU111 Live Case #6. It is an independent student project.
 
-> Student prototype. Not affiliated with, endorsed by or sponsored by The Coca-Cola Company or Coke Canada Bottling. It uses no Coca-Cola logos, scripts or bottle shapes.
+## Run the app
 
-## What it does
+Requirements: Node.js 22 LTS or later, npm, and a modern browser.
 
-| Area | Features |
-|---|---|
-| Map | Live map of this week's First, Coke Spot partners and event hubs; walk-to-check-in; anonymous hot-spot heat map; live event attendance |
-| DrinkNN | Verifies a real Coca-Cola is opened and poured: "psst" sound model, CNN (Teachable Machine), can-code OCR, risk score, fraud console |
-| Passport | 52 weekly Firsts across Fall, Winter, Spring and Summer |
-| Social | Feed with photos, cheers and comments; friends; squads of up to 6 with a together bonus, squad streak and nudges; leaderboard |
-| Events | RSVP, waitlist, calendar reminders, door check-in with a QR ticket |
-| Rewards | Points catalogue with QR redemption; trip-home draw entries |
-| Privacy | Opt-outs for hot spots, AI photo checks, leaderboard, squad visibility, nudges, RSVP names, live counts; data download and full delete |
+```sh
+npm run start
+```
+
+| Route | Purpose |
+| --- | --- |
+| [App](http://localhost:5173/) | Home, map, Passport, events, rewards, and account |
+| [About](http://localhost:5173/about.html) | Public campaign explainer and app entry |
+| [DrinkNN practice](http://localhost:5173/?demo=drinknn) | Local live capture and camera/audio feedback without an account |
+
+On a phone, use an HTTPS deployment or the installed Capacitor build. The map uses attributed OpenStreetMap tiles by default for development. Configure a production tile provider through `window.CCE_MAP_TILES` and `window.CCE_MAP_ATTRIBUTION`. Current location is requested only when users tap the location control.
+
+### Present DrinkNN
+
+1. Open the app and tap **Open a Coke**. Use a sealed can, PET bottle, glass bottle, or another clearly branded sealed package.
+2. Select the package and allow camera and microphone access. Show the label and intact seal until prompted.
+3. Open the package in frame and briefly hold the opened seal toward the camera.
+4. The live preview reports package and audio signals. A connected, verified account receives the server verdict and exactly 10 points for an accepted opening. Practice mode shows detector signals and does not award campaign points.
+
+The server sends the short clip to Google Gemini for a verdict on the visible product, package continuity, and seal transition. The app does not upload practice clips or retain submitted clips in Firestore. The existing three-class TensorFlow.js model supplies visual feedback and does not establish an approved seal transition. See the [model card](drinknn/cnn/MODEL_CARD.md) for its dataset and limitations.
+
+## Install on Android and iOS
+
+The web bundle runs inside Capacitor. Expo Go does not run this project.
+
+- **Android**: Install Android Studio and its SDK. Run `npm install`, `npm run cap:android`, and `npx cap open android`. For a debug installer, the repository also has an **Android APK** GitHub Actions workflow.
+- **iOS**: On a Mac with Xcode, run `npm install`, `npm run cap:ios`, and `npx cap open ios`. Configure signing, test on a physical iPhone, then archive for TestFlight.
+- On subsequent builds, run `npm run build` and `npx cap sync`. Keep the camera and microphone usage declarations installed with `npm run cap:permissions`.
+- For the genuine brand typeface, install TCCC Unity Text and Headline on the design machine or add authorized WOFF2 files for the release build. The app specifies Unity and falls back to Arial when it is unavailable.
+
+## Connect Firebase and Gemini
+
+1. Authenticate the Firebase CLI using `npx firebase-tools login`. Select the intended Firebase project with `npx firebase-tools use --add`.
+2. Register a Firebase web app, create Firestore, and enable Anonymous and Email/Password Authentication. Enable Google if using account linking through Google. Firebase Hosting supplies web configuration on its default domains. For native or other origins, copy `public/firebase-config.example.js` to `public/firebase-config.js` with the project's public web config.
+3. For a connected test deployment, use a Blaze project for Cloud Functions. Provision Cloud Storage if enabling feed photos. Install dependencies in `functions/`.
+4. Set `DRINKNN_GEMINI_API_KEY` via `npx firebase-tools functions:secrets:set DRINKNN_GEMINI_API_KEY`. Set `DRINKNN_GEMINI_MODEL` in `functions/.env.<project-id>` to a Gemini model available to your project that accepts video and structured JSON output. Keep the key in Secret Manager.
+5. Deploy with `npm run deploy -- --only hosting,firestore,functions`. Include Storage rules if the bucket is configured. Before public access, add abuse controls for paid verification calls and review Firebase and Gemini data-processing terms.
+6. Open **Me → Account**, create an account, and follow the email verification link. This account owns the persistent cloud balance, verified stamps, and privacy preferences.
+
+### Configure the campaign
+
+Use trusted admin tooling to write the following collections. Clients can read the schedule and cannot publish or modify it.
+
+| Collection | Document fields |
+| --- | --- |
+| `campaignWeeks/{1..52}` | `enabled`, `title`, `evidence`, epoch-millisecond `opensAt` and `closesAt`, `firstPurchaseDate` and `lastPurchaseDate` as local ISO dates |
+| `campaignEvents/{id}` | `enabled`, `title`, `where`, `description`, `capacity`, `points`, epoch-millisecond `opensAt` and `closesAt`, optional known map `pin` |
+
+The Passport calendar and evidence prompts are in `src/js/01-core.js`. Local preview assumes the campaign began Monday, September 7, 2026 in Toronto, making November 26 Week 12. A connected app uses the Firestore schedule. Verify overlapping schedule windows and approved venue details before publishing.
+
+For each First, the server checks the activity evidence and the dated qualifying receipt. It checks for a reused transaction and records one stamp per account and week. A production retailer integration should provide transaction identifiers directly when available. Staff issue event check-ins using a short-lived QR ticket, with redemption recorded transactionally.
 
 ## Repository layout
 
-```
-src/                 app source (edit these)
-  head.html          <head> and fonts
-  styles.css         all styles, light and dark
-  body.html          app shell markup
-  js/01-core.js      state, helpers, the 52 Firsts
-  js/02-map.js       canvas map, pins, heat map
-  js/03-app.js       check-in flow, DrinkNN, feed, squads, events, privacy, Firebase adapter
-public/              what gets hosted (index.html is generated by npm run build)
-  models/            DrinkNN sound model (gradient-boosted trees, JSON)
-  tess/              self-hosted Tesseract OCR for can codes
-  seed/              demo photos
-functions/           Cloud Function: fraudSignals (server-side fraud checks)
-scripts/             build, seed demo data, grant fraud-console access
-firestore.rules      Firestore security rules
-storage.rules        Storage rules for feed photos
-drinknn/             sound-model research code (ESC-50 evaluation and export)
-docs/                DrinkNN paper (PDF and LaTeX)
-```
+| Path | Contents |
+| --- | --- |
+| `src/` | App shell, styles, Passport, map, live capture, and Firebase adapter |
+| `public/` | Built app, public explainer, local model assets, OCR resources |
+| `functions/` | Opening verification, Passport claims, event tickets, Firestore transactions |
+| `drinknn/` | Existing classifier training and model evaluation |
+| `scripts/` | Build, permissions, seed data, and staff administration |
+| `docs/` | DrinkNN research paper and supporting figures |
 
-## Run it locally
+## Release verification
 
-```bash
-npm run start          # builds public/index.html and serves it at http://localhost:5173
-```
-
-With `public/firebase-config.js` left as `null`, everything runs on the device: check-ins, points, Passport and DrinkNN work; the shared feed, squads and RSVPs need Firebase.
-
-## Connect Firebase
-
-1. Create a project at [console.firebase.google.com](https://console.firebase.google.com). Choose a Canadian location for Firestore (for example `northamerica-northeast1`, Montreal).
-2. Enable **Authentication** with the **Anonymous** and **Google** providers.
-3. Create **Firestore** and **Storage**. Cloud Functions need the Blaze (pay-as-you-go) plan.
-4. Add a **Web app**, then copy `public/firebase-config.example.js` to `public/firebase-config.js` and paste the config.
-5. Copy `.firebaserc.example` to `.firebaserc` and put your project id in it.
-6. Deploy hosting, rules, indexes and the function:
-   ```bash
-   cd functions && npm install && cd ..
-   npm run deploy
-   ```
-7. Optional demo data (sample players, posts, squad `DESI26`, RSVPs):
-   ```bash
-   npm install
-   GOOGLE_APPLICATION_CREDENTIALS=./service-account.json npm run seed
-   ```
-8. Give yourself the fraud console:
-   ```bash
-   GOOGLE_APPLICATION_CREDENTIALS=./service-account.json npm run make-staff -- you@example.com
-   ```
-
-Never commit `service-account.json`; it is in `.gitignore`. The web config in `firebase-config.js` is a public identifier, safe to commit; access is enforced by the rules.
-
-### How the data is protected
-
-* Everyone signs in (anonymously first, Google to keep the account). Every write is checked against the signed-in user, so nobody can edit another person's posts, points, squad membership or RSVPs.
-* Squad-only posts live under `squads/{code}/posts`, readable only by that squad's members.
-* DrinkNN results are private to their owner and to staff. Cross-account fraud signals (the same can code on many accounts, many accounts on one phone) come from the `fraudSignals` Cloud Function, so the app never reads other people's checks.
-* Feed photos are limited to images under 5 MB in the uploader's own folder.
-
-### Hosting elsewhere
-
-`public/` is a static site, so GitHub Pages or any static host works. Add that domain under Authentication > Settings > Authorized domains so Google sign-in works there.
-
-## Deploy (a real HTTPS link)
-
-The live DrinkNN check needs the camera and microphone, which claude.ai blocks, so host `public/` somewhere with HTTPS:
-
-* **Vercel** (set up for this repo): import the repo at vercel.com/new. `vercel.json` already sets the build (`node scripts/build.mjs`) and output (`public`). Every push redeploys.
-* **GitHub Pages**: Settings > Pages > Source: **GitHub Actions**. `.github/workflows/pages.yml` publishes on every push.
-* **Firebase Hosting**: `npm run deploy` (see Connect Firebase).
-
-On a phone, open the link and choose **Add to Home Screen**: the app installs with its own icon (`manifest.webmanifest`) and opens full screen.
-
-## Android and iOS apps
-
-The web app is wrapped with Capacitor (`capacitor.config.json`, app name "Firsts").
-
-* **Android APK without Android Studio**: on GitHub, Actions > **Android APK** > Run workflow. When it finishes, download `firsts-debug-apk` from the run and install it on an Android phone (allow "install unknown apps").
-* **Android, locally**: `npm install && npm run cap:android && npx cap open android`.
-* **iOS** needs a Mac with Xcode: `npm install && npm run cap:ios && npx cap open ios`, then Product > Archive.
-
-`npm run cap:permissions` adds the camera and microphone permissions (Android manifest, iOS usage strings) that the live check needs.
-
-### Store publishing
-
-* **Google Play**: $25 one-time account. New personal accounts must run a closed test with at least 12 testers opted in for 14 straight days before applying for production, then review.
-* **App Store**: Apple Developer Program, $99 a year, a Mac to build, then App Review.
-* **Brand**: an app named or styled as Coca-Cola needs The Coca-Cola Company's permission, or both stores will reject it for intellectual property. For the course, use the web link, the APK, or TestFlight / internal testing.
-
-## DrinkNN sound model
-
-The "psst" detector was evaluated on [ESC-50](https://github.com/karolpiczak/ESC-50) (can opening vs 49 other classes, 5-fold cross-validation). Gradient-boosted trees reached precision 0.89, recall 0.83, a 0.2% false-positive rate and AUC 0.998.
-
-```bash
-cd drinknn
-git clone https://github.com/karolpiczak/ESC-50.git
-pip install -r requirements.txt
-python feat.py && python evaluate.py && python export.py   # writes sound_model.json
-cp sound_model.json ../public/models/
-```
-
-ESC-50 is licensed CC BY-NC 3.0, so a model trained on it is for non-commercial use. A production model would be retrained on licensed or self-recorded audio. The full write-up is in `docs/DrinkNN_paper.pdf`.
-
-## The CNN
-
-A trained model ships with the app in `public/models/drinknn-cnn/` and loads on the first check. It tells a Coca-Cola can or bottle apart from other drinks and from no drink, using MobileNet transfer learning on 3,288 real photos from public GitHub datasets: 92% accuracy on held-out photos, Coke precision 0.83 and recall 0.80. It is weakest on Coke cans photographed in the wild, so the next step is the team's own phone photos. Details, sources, licences and how to retrain: `drinknn/cnn/MODEL_CARD.md`.
-
-To try your own Teachable Machine model instead, export it for TensorFlow.js and load the zip from **Me > DrinkNN > Load model**.
+Test on a physical Android phone and iPhone. Test positive and negative capture clips for every eligible package, the camera permission-denied flow, interrupted submission, repeated rewards, reused receipts, and duplicate ticket redemption. Publish supported package types only after passing per-type accuracy and response-time targets. Store signing, full model validation, live cloud deployment, partner reward redemption, and privacy deletion across all cloud records are release gates.

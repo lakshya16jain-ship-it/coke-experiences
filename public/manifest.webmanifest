@@ -1,6 +1,6 @@
 {
-  "name": "Coca-Cola Experiences (BU111 prototype)",
-  "short_name": "Firsts",
+  "name": "Coca-Cola Experiences",
+  "short_name": "Coca-Cola Experiences",
   "description": "A new Canadian First every week, shared with other newcomers.",
   "start_url": "./index.html",
   "scope": "./",

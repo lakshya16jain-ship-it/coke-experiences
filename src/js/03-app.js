@@ -80,7 +80,7 @@ const photoPrompt=p=>`You verify check-ins for "Coca-Cola Experiences", an app w
 This week's First: "${p.name}" at ${p.where}. Task: ${p.what}
 Look at the attached photo and reply with ONLY this JSON, no other text:
 {"matches_task":true|false,"photo_of_a_screen":true|false,"outdoors":true|false,"people":0,"verdict":"pass"|"review"|"fail","reason":"one short plain sentence about what you see","caption":"a warm first-person social caption, 8 to 14 words, no hashtags, no emoji"}
-Rules: "pass" only if the photo plausibly shows this First and is not a photo of a screen. "review" if unsure. "fail" if it clearly does not match.`;
+Rules: "pass" only if the photo plausibly shows this First and is not simply a photo of a screen. Watching events may include a screen if the surrounding scene shows a genuine watch setting. Indoors or outdoors are both valid when appropriate for the activity. "review" if unsure. "fail" if it clearly does not match.`;
 const receiptPrompt=`Read this shopping receipt. Reply with ONLY JSON: {"store":"","date":"YYYY-MM-DD or null","total":"0.00 or null","coca_cola_company_items":["exact line text of any Coca-Cola Company drink: Coca-Cola, Coke, Sprite, Fanta, Powerade, Dasani, smartwater, vitaminwater, Minute Maid, Fuze, Gold Peak, Thums Up, Limca"],"readable":true|false}`;
 
 // ---------- DrinkNN engine ----------
@@ -258,15 +258,15 @@ async function scoreCheck(F){
  if(R.replay)add('Looks like a screen or replay',40);
  if(R.duration&&(R.duration<1||R.duration>20))add('Unusual clip length',10);
  if(!L.ok)add('Can code not read',12);else{if(L.days<0)add('Best-before date has passed',30);if(L.days>420)add('Best-before date too far out',15)}
- const dev=await deviceId();F.device=dev;let lotClaims=0,devAccounts=0,mine24=0;
- {const sig=await fraudSignals(L.ok?L.key:null,dev);if(sig){lotClaims=sig.lotClaims||0;devAccounts=sig.devAccounts||1;mine24=sig.mine24||0;if(sig.lotMine)add('You already used this can',45)}}
+ const dev=F.demo?null:await deviceId();F.device=dev;let lotClaims=0,devAccounts=0,mine24=0;
+ {const sig=F.demo?null:await fraudSignals(L.ok?L.key:null,dev);if(sig){lotClaims=sig.lotClaims||0;devAccounts=sig.devAccounts||1;mine24=sig.mine24||0;if(sig.lotMine)add('You already used this can',45)}}
  if(lotClaims>=8)add(`Same can code claimed by ${lotClaims} accounts`,25);
  if(devAccounts>1)add(`${devAccounts} accounts on this phone`,30);
  if(mine24>=3)add('Many check-ins today',15);
  if(F.ai&&F.ai.verdict==='fail')add('Photo didn’t match the Experience',30);else if(F.ai&&F.ai.verdict==='review')add('Photo needs review',8);
  const score=Math.min(100,f.reduce((a,x)=>a+x[1],0));const decision=score>=60?'reject':score>=30?'review':'approve';
  const V={score,decision,factors:f.sort((a,b)=>b[1]-a[1])};
- if(CAP.db&&CAP.me){CAP.db.collection('checks').add({uid:CAP.me,device:dev,ts:Date.now(),week:S.week,place:F.p.name,score,decision,flags:f.map(x=>x[0]).slice(0,8),
+ if(!F.demo&&CAP.db&&CAP.me){CAP.db.collection('checks').add({uid:CAP.me,device:dev,ts:Date.now(),week:S.week,place:F.p.name,score,decision,flags:f.map(x=>x[0]).slice(0,8),
    pkg:R.pkg||'can',soundP:R.soundP==null?null:Math.round(R.soundP*100)/100,psst:R.psst.found?Math.round(R.psst.rise):0,brand:R.brand,pour:R.pour,opened:R.opened,lot:L.ok?L.key:null,cnn:!!CNN.model}).catch(()=>{})}
  return V}
 
@@ -296,14 +296,133 @@ async function renderFraud(){
 
 // ---------- check-in flow ----------
 let F=null;
+const drinkNNDemo = new URLSearchParams(location.search).get('demo') === 'drinknn';
+function openDrinkNNDemo() { openOpeningCheck(true); }
+
+// Opening rewards use a continuous camera and microphone recording.
+const OPENING_FORMATS = [
+  ['can', 'Can', 'Keep the tab in frame.'],
+  ['pet', 'Plastic bottle', 'Keep the cap and tamper ring in frame.'],
+  ['glass', 'Glass bottle', 'Keep the cap in frame as you remove it.'],
+  ['other', 'Other sealed package', 'Keep the original seal in frame.']
+];
+
+function openOpeningCheck(demo = false) {
+  F = { opening: true, demo, pkg: 'pet' };
+  $('#flow').classList.add('show');
+  $('#flow').classList.add('opening');
+  showOpeningSetup(F);
+  $('#flowX').focus();
+}
+
+function showOpeningSetup(check) {
+  $('#flowT').textContent = check.demo ? 'DrinkNN practice' : 'Open a Coke';
+  $('#dots').replaceChildren();
+  view(`<div class="opening-setup">
+    <h2>Show the label and seal</h2>
+    <p>Wait for the opening prompt, then open the package in frame.</p>
+    <div class="row" style="flex-wrap:wrap;gap:8px">${OPENING_FORMATS.map(([id, label]) =>
+      `<button class="btn sm ghost" data-opening-format="${id}" aria-pressed="${check.pkg === id}">${label}</button>`
+    ).join('')}</div>
+    <p class="note">${OPENING_FORMATS.find(([id]) => id === check.pkg)[2]}</p>
+    <p class="note">${check.demo
+      ? 'Try live camera and microphone feedback. This practice check stays on your device.'
+      : 'Earn 10 points for a verified opening. Your short recording, including sound, is sent to our verification service and processed by Google Gemini.'}</p>
+  </div>`);
+  $('#view').querySelectorAll('[data-opening-format]').forEach(button => {
+    button.onclick = () => { check.pkg = button.dataset.openingFormat; showOpeningSetup(check); };
+  });
+  acts('<button class="btn" id="openingStart">Start live check</button>');
+  const start = $('#openingStart');
+  start.disabled = !canLive();
+  if (start.disabled) {
+    acts('<p class="note">Open this app over HTTPS on a phone with camera and microphone access.</p>');
+    return;
+  }
+  start.onclick = () => runOpeningCheck(check);
+}
+
+async function runOpeningCheck(check) {
+  const start = $('#openingStart');
+  if (start.disabled) return;
+  start.disabled = true;
+  try {
+    if (!check.demo) {
+      if (!CAP.fn || !CAP.me) throw new Error('Connect to Firebase and sign in to earn points.');
+      if (!CAP.user?.verified?.()) throw new Error('Verify your email from Me → Account before earning points.');
+      const { data } = await CAP.fn('startOpening')({});
+      check.session = data.id;
+    }
+    if (F !== check) return;
+    const clip = await liveCheck(check);
+    if (F !== check) return;
+    if (!clip) { showOpeningSetup(check); return; }
+    if (check.demo) {
+      const { sealedAt, heardAt } = check.liveSeq;
+      showOpeningResult(check, {
+        title: 'Practice recording complete',
+        detail: (sealedAt == null ? 'The camera did not recognize a Coke package. ' : 'Coke detected. ') +
+          (heardAt == null ? 'No opening sound detected.' : 'Opening sound detected.') +
+          ' A reward requires the server to verify the visible seal transition.'
+      });
+      return;
+    }
+    check.clip = clip;
+    await submitOpeningCheck(check);
+  } catch (error) {
+    if (F === check) showOpeningResult(check, { title: 'Couldn’t complete the check', detail: error.message });
+  }
+}
+
+async function submitOpeningCheck(check) {
+  $('#flowT').textContent = 'Verifying opening';
+  view('<p class="note" role="status">Checking the label and seal transition…</p>');
+  acts('');
+  const clip = check.clip;
+  if (clip.size > 3_000_000) {
+    showOpeningResult(check, { title: 'Recording too large', detail: 'Try a new recording.' });
+    return;
+  }
+  try {
+    const video = await new Promise((resolve, reject) => {
+      const reader = new FileReader();
+      reader.onload = () => resolve(String(reader.result).split(',')[1]);
+      reader.onerror = () => reject(new Error('Could not read the recording.'));
+      reader.readAsDataURL(clip);
+    });
+    const mimeType = clip.type.split(';')[0];
+    const { data } = await CAP.fn('verifyOpening')({ id: check.session, mimeType, video });
+    if (F !== check) return;
+    check.clip = null;
+    showOpeningResult(check, {
+      title: data.awarded === 10 ? '+10 points' : 'Opening unverified',
+      detail: data.awarded === 10
+        ? `You have ${fmt(data.balance)} verified opening points.`
+        : 'Use a freshly sealed Coke product and keep the entire opening in frame.'
+    });
+  } catch (error) {
+    if (F !== check) return;
+    const retry = ['functions/unavailable', 'functions/deadline-exceeded', 'functions/aborted'].includes(error.code);
+    showOpeningResult(check, { title: 'Verification interrupted', detail: error.message, retry });
+  }
+}
+
+function showOpeningResult(check, { title, detail, retry = false }) {
+  $('#flowT').textContent = check.demo ? 'DrinkNN practice' : 'Opening result';
+  view(`<div style="padding:18px;text-align:center" role="status"><b style="font:700 24px var(--f)">${esc(title)}</b><p>${esc(detail)}</p></div>`);
+  acts(`<button class="btn" id="openingAgain">${retry ? 'Retry verification' : 'Record again'}</button><button class="btn ghost" id="openingDone">Done</button>`);
+  $('#openingAgain').onclick = retry ? () => submitOpeningCheck(check) : () => openOpeningCheck(check.demo);
+  $('#openingDone').onclick = () => $('#flowX').click();
+}
+
 
 // ---------- DrinkNN live: the camera and microphone are analysed while you film ----------
 const LIVE={stop:null};
 const canLive=()=>!!(navigator.mediaDevices&&navigator.mediaDevices.getUserMedia&&window.MediaRecorder);
 async function liveCheck(me){
- const pk=F.pkg||'can',pr=PROFILES[pk],thing={can:'can',pet:'bottle',glass:'bottle',still:'bottle'}[pk]||'can';
+ const pk=me.pkg||'can',pr=PROFILES[pk]||PROFILES.still,thing={can:'can',pet:'bottle',glass:'bottle',still:'bottle'}[pk]||'can';
  let stream;
- try{stream=await navigator.mediaDevices.getUserMedia({video:{facingMode:{ideal:'environment'},width:{ideal:1280},height:{ideal:720}},audio:{echoCancellation:false,noiseSuppression:false,autoGainControl:false}})}
+ try{stream=await navigator.mediaDevices.getUserMedia({video:{facingMode:{ideal:'environment'},width:{ideal:me.opening?640:1280},height:{ideal:me.opening?480:720}},audio:{echoCancellation:false,noiseSuppression:false,autoGainControl:false}})}
  catch(e){toast(e&&e.name==='NotAllowedError'?'Camera and microphone are blocked. Allow them in your browser, or choose a video':'The camera can’t open here. Choose a video instead');return null}
  if(F!==me){stream.getTracks().forEach(t=>t.stop());return null}
  $('#flowT').textContent='DrinkNN live';
@@ -311,25 +430,34 @@ async function liveCheck(me){
   <div class="lv-top"><span class="lv-rec"><i></i><b id="lvT">0.0 s</b></span><span class="sp"></span><span class="lv-chip" id="lvC">${CNN.model?'Coca-Cola: looking':'Loading model'}</span><span class="lv-chip" id="lvA">${pr.dsp?'Listening':'No sound needed'}</span></div>
   <div class="lv-bar"><i id="lvP"></i></div><span class="sp"></span>
   <div class="lv-say" id="lvS">Hold the sealed ${thing} in frame</div>
-  <div class="lv-steps"><span id="ls0" class="on">Sealed</span><span id="ls1">Open</span><span id="ls2">Pour</span></div></div>`);
+  <div class="lv-steps"><span id="ls0" class="on">Sealed</span><span id="ls1">Open</span><span id="ls2">${me.opening?'Hold':'Pour'}</span></div></div>`);
  acts('<button class="btn" id="a1">Done</button><button class="btn ghost" id="a2">Cancel</button>');
  const v=$('#lv');v.srcObject=stream;try{await v.play()}catch(e){}
  const mime=['video/webm;codecs=vp8,opus','video/webm','video/mp4'].find(t=>MediaRecorder.isTypeSupported&&MediaRecorder.isTypeSupported(t))||'';
- const rec=new MediaRecorder(stream,mime?{mimeType:mime}:undefined),chunks=[];rec.ondataavailable=e=>{if(e.data&&e.data.size)chunks.push(e.data)};rec.start(250);
+ let rec;
+ try {
+  rec=new MediaRecorder(stream,{...(mime?{mimeType:mime}:{}),...(me.opening?{videoBitsPerSecond:900_000}:{})});
+  rec.start(250);
+ } catch(error) {
+  stream.getTracks().forEach(track=>track.stop());
+  throw error;
+ }
+ const chunks=[];
+ rec.ondataavailable=e=>{if(e.data&&e.data.size)chunks.push(e.data)};
  const AC=window.AudioContext||window.webkitAudioContext;let ac;try{ac=new AC({sampleRate:44100})}catch(e){ac=new AC()}
  const src=ac.createMediaStreamSource(stream),tap=ac.createScriptProcessor(2048,1,1),bufs=[];let n=0;
  tap.onaudioprocess=e=>{const d=e.inputBuffer.getChannelData(0);bufs.push(new Float32Array(d));n+=d.length};
  src.connect(tap);tap.connect(ac.destination);
  cnnRestore(true).then(()=>{if(!done)$('#lvC').textContent=CNN.model?'Coca-Cola: looking':'No model'});
  const cv=document.createElement('canvas');cv.width=224;cv.height=224;const g2=cv.getContext('2d');
- const MAX=pr.dsp?7:6,MIN=3,t0=performance.now();let heard=null,hits=0,stage=0,stageAt=0,done=false,lastCnn=0,raf=0,iv=0,sealedAt=null;
+ const MAX=me.opening?12:pr.dsp?7:6,MIN=3,t0=performance.now();let heard=null,hits=0,stage=0,stageAt=0,done=false,lastCnn=0,raf=0,iv=0,sealedAt=null;
  const setStage=(k,say)=>{if(k<=stage)return;stage=k;stageAt=performance.now();for(let i=0;i<3;i++)$('#ls'+i).className=i<k?'ok':i===k?'on':'';$('#lvS').textContent=say;if(navigator.vibrate)navigator.vibrate(30)};
  return await new Promise(res=>{
   const finish=async ok=>{if(done)return;done=true;LIVE.stop=null;cancelAnimationFrame(raf);clearInterval(iv);
    try{tap.disconnect();src.disconnect();ac.close()}catch(e){}
    await new Promise(r=>{rec.onstop=r;try{rec.state!=='inactive'?rec.stop():r()}catch(e){r()}});stream.getTracks().forEach(t=>t.stop());
    me.liveSeq={sealedAt,heardAt:heard?heard.t:null};
-   res(ok&&chunks.length?new Blob(chunks,{type:mime||'video/webm'}):null)};
+   res(ok&&chunks.length?new Blob(chunks,{type:rec.mimeType||mime||'video/webm'}):null)};
   LIVE.stop=()=>finish(false);
   $('#a1').onclick=()=>finish(true);$('#a2').onclick=()=>finish(false);
   const loop=now=>{if(done)return;if(F!==me){finish(false);return}
@@ -337,8 +465,8 @@ async function liveCheck(me){
    if(CNN.model&&now-lastCnn>250&&v.videoWidth){lastCnn=now;const s=Math.min(v.videoWidth,v.videoHeight);
     g2.drawImage(v,(v.videoWidth-s)/2,(v.videoHeight-s)/2,s,s,0,0,224,224);
     const coke=P(cnnPredict(cv),'coke');if(coke>.6){hits++;if(hits===2&&sealedAt==null)sealedAt=el}const c=$('#lvC');c.textContent='Coca-Cola '+Math.round(coke*100)+'%';c.classList.toggle('ok',coke>.6)}
-   if(stage===0&&(hits>=2||(!CNN.model&&el>1.5)))setStage(1,pr.dsp?`Open it now. We’re listening for the ${pk==='can'?'psst':pk==='glass'?'pop':'hiss'}`:'Open it now');
-   if(stage===1&&(heard||(!pr.dsp&&now-stageAt>1500)))setStage(2,pk==='still'?'Pour some or take a sip':'Pour some into a glass');
+   if(stage===0&&(hits>=2||(me.opening?el>3:!CNN.model&&el>1.5)))setStage(1,pr.dsp?`Open it now. We’re listening for the ${pk==='can'?'psst':pk==='glass'?'pop':'hiss'}`:'Open it now');
+   if(stage===1&&(heard||(!pr.dsp&&now-stageAt>1500)))setStage(2,me.opening?'Show the opened seal':pk==='still'?'Pour some or take a sip':'Pour some into a glass');
    if(el>=MAX||(stage===2&&el>=MIN&&now-stageAt>2000)){finish(true);return}
    raf=requestAnimationFrame(loop)};
   raf=requestAnimationFrame(loop);
@@ -347,10 +475,178 @@ async function liveCheck(me){
    const b=detectBurst(frameFeats(x,ac.sampleRate),pr.dsp);
    if(b.found){heard=b;const a=$('#lvA');a.textContent=(pk==='can'?'Psst':'Opening')+' heard';a.classList.add('ok');if(stage===0)setStage(1,'');}},300)})}
 
-function startFlow(p){F={p,exp:p.type==='exp',step:p.type==='exp'?0:7};$('#flow').classList.add('show');step()}
-$('#flowX').onclick=()=>{if(LIVE.stop)LIVE.stop();$('#flow').classList.remove('show');F=null};
+function imageBase64(blob) {
+  return new Promise((resolve, reject) => {
+    const reader = new FileReader();
+    reader.onload = () => resolve(String(reader.result).split(',')[1]);
+    reader.onerror = () => reject(new Error('Could not read this photo.'));
+    reader.readAsDataURL(blob);
+  });
+}
+
+function openAccount() {
+  if (!CAP.user?.emailAccount) { toast('Firebase account setup is unavailable.'); return; }
+  sheet(`<h3 id="shT">Your account</h3><form id="accountForm">
+    <label>Email <input id="accountEmail" type="email" required autocomplete="email" style="width:100%"></label>
+    <label>Password <input id="accountPassword" type="password" required minlength="8" autocomplete="current-password" style="width:100%"></label>
+    <button class="btn" type="submit" value="signin">Sign in</button>
+    <button class="btn ghost" type="submit" value="register">Create account</button>
+    <button class="btn ghost" type="button" id="checkEmail">I verified my email</button>
+    <p role="status" id="accountStatus"></p></form>`);
+  const form = $('#accountForm');
+  const status = $('#accountStatus');
+  form.onsubmit = async event => {
+    event.preventDefault();
+    const button = event.submitter;
+    button.disabled = true;
+    status.textContent = 'Connecting…';
+    try {
+      await CAP.user.emailAccount($('#accountEmail').value.trim(), $('#accountPassword').value, button.value === 'register');
+      location.reload();
+    } catch (error) {
+      status.textContent = error.message;
+      button.disabled = false;
+    }
+  };
+  $('#checkEmail').onclick = async () => {
+    try {
+      if (!await CAP.user.refreshEmail()) { status.textContent = 'Open the verification link in your email first.'; return; }
+      location.reload();
+    } catch (error) { status.textContent = error.message; }
+  };
+}
+
+function openWeeklySubmission() {
+  if (CAP.fn && !CAP.activeWeek) { toast('There is no First open for verification.'); return; }
+  if (CAP.fn && !CAP.user?.verified?.()) { toast('Verify your email from Me → Account before submitting.'); return; }
+  const week = CAP.fn ? CAP.activeWeek : S.week;
+  const check = { week, files: {} };
+  F = check;
+  $('#flow').classList.add('show');
+  $('#flowT').textContent = firstForWeek(week);
+  $('#dots').replaceChildren();
+  view(`<div style="padding:18px;width:100%"><p>${esc(evidenceForWeek(week))}.</p>
+    <p>Provide an activity photo and a dated receipt for a qualifying Coca-Cola, Coke Zero, Sprite, or Monster purchase.</p>
+    <p class="note">Both photos are sent to our verification service and processed by Google Gemini. Cover unrelated personal details.</p>
+    <p id="weeklyStatus" role="status"></p></div>`);
+  acts('<button class="btn ghost" id="weeklyActivity">Choose activity photo</button><button class="btn ghost" id="weeklyReceipt">Choose receipt photo</button><button class="btn" id="weeklySend" disabled>Submit for verification</button>');
+  for (const [key, id, label] of [
+    ['activity', 'weeklyActivity', 'Activity photo selected'],
+    ['receipt', 'weeklyReceipt', 'Receipt photo selected']
+  ]) {
+    const button = $('#' + id);
+    button.onclick = async () => {
+      const file = await pickFile('image/*');
+      if (!file || F !== check) return;
+      check.files[key] = file;
+      button.textContent = label;
+      $('#weeklySend').disabled = !(check.files.activity && check.files.receipt);
+    };
+  }
+  $('#weeklySend').onclick = async () => {
+    const send = $('#weeklySend');
+    const status = $('#weeklyStatus');
+    send.disabled = true;
+    status.textContent = 'Checking your First and receipt…';
+    try {
+      const [activity, receipt] = await Promise.all(
+        ['activity', 'receipt'].map(async item => imageBase64(await shrink(check.files[item], 1100, .74)))
+      );
+      if (F !== check) return;
+      if (!CAP.fn) {
+        const text = await ocr(check.files.receipt);
+        if (F !== check) return;
+        status.textContent = /COCA[\s-]*COLA|COKE|SPRITE|MONSTER/i.test(text)
+          ? 'Qualifying product read. Connect an account to verify the activity and claim a stamp.'
+          : 'No qualifying product was read. Try a clearer receipt photo.';
+        send.disabled = false;
+        return;
+      }
+      const { data } = await CAP.fn('verifyWeeklyFirst')({ week, activity, receipt });
+      if (F !== check) return;
+      if (!data.accepted) {
+        status.textContent = data.reason;
+        send.disabled = false;
+        return;
+      }
+      CAP.stamps.add(week);
+      renderPages();
+      status.textContent = 'First verified. Your Passport is stamped.';
+      acts('<button class="btn" id="weeklyDone">Done</button>');
+      $('#weeklyDone').onclick = () => $('#flowX').click();
+    } catch (error) {
+      if (F !== check) return;
+      status.textContent = error.message;
+      send.disabled = false;
+    }
+  };
+  $('#flowX').focus();
+}
+
+const CLOUD_PREFS = ['aiOk','board','coarse','family','share','squadOnly','sqPts','nudgeOk','rsvpVis','liveVis'];
+let prefsTimer;
+function saveCloudPreferences(){
+  if (!CAP.fn || !CAP.me) return;
+  const user=CAP.me;
+  clearTimeout(prefsTimer);
+  prefsTimer=setTimeout(()=>{
+    const data=Object.fromEntries(CLOUD_PREFS.map(key=>[key,!!S[key]]));
+    CAP.db.doc('accountPreferences/'+user).set(data,{merge:true}).catch(error=>console.warn('Preferences could not sync',error));
+  },500);
+}
+async function loadCloudAccount(){
+  if (!CAP.fn || !CAP.me) return;
+  const user=CAP.me;
+  try {
+    const record=await CAP.db.doc('accountPreferences/'+user).get();
+    for(const key of CLOUD_PREFS) if(typeof record.get(key)==='boolean') S[key]=record.get(key);
+  } catch(error) { console.warn('Preferences could not load',error); }
+  CAP.db.doc('openingAccounts/'+user).onSnapshot(record=>{
+    if(CAP.me!==user)return;
+    CAP.verifiedBalance=(record.get('verifiedPoints')??0)+(record.get('eventPoints')??0);
+    hud();
+    const balance=$('#verifiedBalance');
+    if(balance)balance.textContent=fmt(CAP.verifiedBalance);
+  },error=>console.warn('Balance could not load',error));
+}
+
+async function loadCampaign() {
+  if (!CAP.fn || !CAP.me) return;
+  CAP.stamps = new Set();
+  const [weeks, stamps, events] = await Promise.allSettled([
+    CAP.db.collection('campaignWeeks').where('enabled', '==', true).limit(52).get(),
+    CAP.db.collection('openingAccounts/' + CAP.me + '/stamps').limit(52).get(),
+    CAP.db.collection('campaignEvents').where('enabled', '==', true).limit(100).get()
+  ]);
+  if (weeks.status === 'fulfilled') {
+    const now = Date.now();
+    const active = weeks.value.docs.find(doc => doc.get('opensAt') <= now && now < doc.get('closesAt'));
+    const week = Number(active?.id);
+    if (Number.isInteger(week) && week >= 1 && week <= 52) CAP.activeWeek = week;
+  }
+  if (stamps.status === 'fulfilled') {
+    CAP.stamps = new Set(stamps.value.docs.map(doc => doc.get('week')));
+  }
+  EVENTS = events.status === 'fulfilled' ? events.value.docs.map(doc => {
+    const event = doc.data();
+    return {
+      id: doc.id, pin: event.pin, title: String(event.title ?? ''), where: String(event.where ?? ''),
+      what: String(event.description ?? ''), pts: event.points, start: event.opensAt,
+      dur: event.closesAt - event.opensAt, cap: event.capacity, going: 0, here: 0
+    };
+  }).filter(event => event.title && Number.isFinite(event.start) && event.dur > 0 && event.cap > 0) : [];
+  for (const pin of PINS) if (pin.type === 'hub') pin.ev = null;
+  for (const event of EVENTS) {
+    const pin = pinOf(event);
+    if (pin) pin.ev = event.id;
+  }
+  hud();
+}
+
+function startFlow(p){if(p.type==='exp'){openWeeklySubmission();return}F={p,exp:p.type==='exp',step:p.type==='exp'?0:7};$('#flow').classList.add('show');step()}
+$('#flowX').onclick=()=>{if(LIVE.stop)LIVE.stop();$('#flow').classList.remove('show','opening');F=null};
 const view=h=>{$('#view').innerHTML=h},acts=h=>{$('#acts').innerHTML=h};
-function dots(){const seq=F.exp?[0,1,2,3,4,5,9]:[7,9],n=seq.length,i=seq.indexOf(F.step);$('#dots').innerHTML=Array.from({length:n},(_,k)=>`<i class="${k<=i?'on':''}"></i>`).join('')}
+function dots(){const seq=F.demo?[2,3,4,5]:F.exp?[0,1,2,3,4,5,9]:[7,9],n=seq.length,i=seq.indexOf(F.step);$('#dots').innerHTML=Array.from({length:n},(_,k)=>`<i class="${k<=i?'on':''}"></i>`).join('')}
 function li(label,state,why=''){return `<li class="${state==='ok'?'ok2':state==='bad'?'bad':''}"><span class="c">${state==='bad'?ICON.warn:ICON.check}</span><span>${esc(label)}${why?`<span class="why">${esc(why)}</span>`:''}</span></li>`}
 async function step(){
  if(!F)return;dots();const p=F.p,me=F;
@@ -361,7 +657,7 @@ async function step(){
   $('#a2').onclick=async()=>{F.photo=await (await fetch('moment.jpg')).blob();F.step=1;step()};return}
  if(F.step===1){$('#flowT').textContent='AI photo check';
   F.photoUrl&&URL.revokeObjectURL(F.photoUrl);F.photoUrl=URL.createObjectURL(F.photo);
-  const L=['Matches “'+p.name+'”','A real photo, not a screen','Outdoors','Someone is in the shot'];
+  const L=['Matches “'+p.name+'”','Shows the activity in context'];
   view(`<img class="thumb" src="${F.photoUrl}" alt="Your photo" style="position:absolute;inset:0;opacity:.35"><div style="position:relative;width:100%;display:flex;flex-direction:column;align-items:center;gap:14px"><b style="font:700 18px var(--f)">Claude is looking at your photo</b><ul class="checks" id="ck">${L.map(l=>li(l)).join('')}</ul><div class="note" id="why"></div></div>`);
   acts('<button class="btn" disabled>Checking…</button>');
   let r=null,err=null;if(S.aiOk){try{r=await askJSON(photoPrompt(p),F.photo)}catch(e){err=e}}else err={code:'off'}
@@ -370,18 +666,18 @@ async function step(){
    $('#ck').innerHTML=L.map(l=>li(l,'bad','Not checked')).join('');
    $('#why').textContent=err&&err.code==='off'?'You turned off AI photo checks, so a person reviews this photo instead.':err&&err.code==='not_granted'?'AI check was not allowed in this view, so this photo goes to a person for review.':'The AI check isn’t available here, so this photo goes to a person for review.';
    acts(`<button class="btn" id="a1">Continue to DrinkNN check</button><button class="btn ghost" id="a2">Retake photo</button>`)}
-  else{F.ai=r;const st=[r.matches_task,!r.photo_of_a_screen,r.outdoors,(r.people|0)>0];
+  else{F.ai=r;const st=[r.matches_task,r.verdict==='pass'];
    const items=$('#ck').querySelectorAll('li');
    for(let k=0;k<4;k++){await new Promise(z=>setTimeout(z,380));if(F!==me)return;items[k].outerHTML=li(L[k],st[k]?'ok':'bad')}
    $('#why').textContent=(r.verdict==='pass'?'Looks good. ':r.verdict==='review'?'Not sure, so a person will double-check. ':'This doesn’t look like this week’s First. ')+(r.reason||'');
    acts(r.verdict==='fail'?`<button class="btn" id="a2">Retake photo</button><button class="btn ghost" id="a1">Ask a person to review</button>`:`<button class="btn" id="a1">Continue to DrinkNN check</button><button class="btn ghost" id="a2">Retake photo</button>`)}
   $('#a1').onclick=()=>{F.step=2;step()};$('#a2').onclick=()=>{F.step=0;step()};return}
- if(F.step===2){$('#flowT').textContent='DrinkNN';F.pkg=F.pkg||'can';const pr=PROFILES[F.pkg];
+ if(F.step===2){$('#flowT').textContent=F.demo?'DrinkNN demo':'DrinkNN';F.pkg=F.pkg||'can';const pr=PROFILES[F.pkg];
   const how={can:['Start with the <b>sealed</b> can in frame','<b>Open it</b> near the phone (we listen for the psst)','<b>Start pouring</b> into a clear glass'],
    pet:['Start with the cap on and the <b>tamper ring</b> visible','<b>Twist it open</b> near the phone (we listen for the hiss)','<b>Pour some</b> into a clear glass'],
    glass:['Start with the <b>cap on</b>, label to camera','<b>Pop the cap</b> near the phone','<b>Pour some</b> into a clear glass'],
    still:['Start with the cap on and the <b>tamper ring</b> visible','<b>Twist it open</b> on camera','<b>Pour some</b> or take a sip so the level drops']}[F.pkg];
-  view(`<div style="padding:18px;width:100%"><div style="font:700 19px var(--f);margin-bottom:10px">What are you opening?</div><div style="display:flex;flex-wrap:wrap;gap:8px;margin-bottom:16px">${Object.entries(PROFILES).map(([k,v])=>`<button class="btn sm" data-pkg="${k}" style="background:${k===F.pkg?'#fff':'#2E1C1F'};color:${k===F.pkg?'#A80014':'#fff'}" aria-pressed="${k===F.pkg}">${v.label}</button>`).join('')}</div><ol style="margin:0;padding-left:22px;line-height:1.85;opacity:.92">${how.map(h=>`<li>${h}</li>`).join('')}</ol><div class="note" style="width:100%;margin-top:12px">Live check takes about 6 seconds and stops by itself once it has seen the Coke, heard it open and seen the pour. A seal only breaks once, so this proves a fresh drink. Nothing leaves your phone.</div></div>`);
+  view(`<div style="padding:18px;width:100%"><div style="font:700 19px var(--f);margin-bottom:10px">What are you opening?</div><div style="display:flex;flex-wrap:wrap;gap:8px;margin-bottom:16px">${Object.entries(PROFILES).filter(([,profile])=>!F.demo||!profile.till).map(([k,v])=>`<button class="btn sm" data-pkg="${k}" style="background:${k===F.pkg?'#fff':'#2E1C1F'};color:${k===F.pkg?'#A80014':'#fff'}" aria-pressed="${k===F.pkg}">${v.label}</button>`).join('')}</div><ol style="margin:0;padding-left:22px;line-height:1.85;opacity:.92">${how.map(h=>`<li>${h}</li>`).join('')}</ol><div class="note" style="width:100%;margin-top:12px">Live check takes about 6 seconds and stops by itself once it has seen the Coke, heard it open and seen the pour. A seal only breaks once, so this proves a fresh drink. Nothing leaves your phone.</div></div>`);
   $('#view').querySelectorAll('[data-pkg]').forEach(b=>b.onclick=()=>{const k=b.dataset.pkg;if(PROFILES[k].till){F.step=7;step();return}F.pkg=k;step()});
   cnnRestore(true);
   acts(canLive()?`<button class="btn" id="a1">Start live check</button><button class="btn ghost" id="a2">Choose a video</button>`:`<button class="btn" id="a1">Record DrinkNN check</button><button class="btn ghost" id="a2">Choose a video</button>`);
@@ -415,6 +711,12 @@ async function step(){
   const V=await scoreCheck(F);if(F!==me)return;F.verdict=V;
   const col=V.decision==='approve'?'#2BB673':V.decision==='review'?'#E8A21B':'#E84B4B';
   view(`<div class="ocr" style="font-family:var(--f)"><div style="display:flex;align-items:center;gap:14px;margin-bottom:10px"><div style="font:700 52px var(--f);color:${col}">${V.score}</div><div><b style="font:700 18px var(--f)">${V.decision==='approve'?'Approved':V.decision==='review'?'Sent to human review':'Rejected'}</b><div style="opacity:.75;font-size:13px">Risk score out of 100. Lower is safer</div></div></div><div class="lbl">Why</div>${V.factors.length?V.factors.map(f=>`<div style="display:flex;justify-content:space-between;gap:10px;padding:6px 0;border-bottom:1px solid #3A2629"><span>${esc(f[0])}</span><b style="color:#FFB4B4">+${f[1]}</b></div>`).join(''):'<div style="padding:6px 0">No risk signals</div>'}<div class="lbl">Can code</div><div>${F.lot&&F.lot.ok?esc(F.lot.label):'Not read'}</div></div>`);
+  if (F.demo) {
+    acts('<button class="btn" id="a2">Run another check</button><button class="btn ghost" id="a1">Close demo</button>');
+    $('#a2').onclick=openDrinkNNDemo;
+    $('#a1').onclick=()=>$('#flowX').click();
+    return;
+  }
   if(V.decision==='reject'){acts('<button class="btn" id="a2">Try again</button>');$('#a2').onclick=()=>{F.step=2;step()}}
   else{acts(`<button class="btn" id="a1">${V.decision==='review'?'Continue (points held)':'Collect points'}</button>`);$('#a1').onclick=()=>{F.step=9;step()}}
   return}
@@ -510,22 +812,26 @@ let syncT=null,lastSync='';function syncPlayer(){subSquadPosts();if(!CAP.db||!CA
 // ---------- pages ----------
 function renderPages(){
  renderFeed();
- let h=`<header class="ph"><h2>Passport</h2><p>${S.done} of 52 Firsts stamped. ${52-S.done} to go until your One Year Canadian party.</p></header>`;
- let n=0;for(const[season,list]of FIRSTS){h+=`<div class="season">${season}</div><div class="grid">`;for(const f of list){n++;const st=n<S.done+1&&!(n===S.week&&!S.weekDone)?'done':n===S.week?'now':'';h+=`<div class="stamp ${st}" title="Week ${n}: ${f}"><b>${n}</b>${f}</div>`}h+='</div>'}
+ const completed=CAP.fn?(CAP.stamps?.size??0):S.done;
+ let h=`<header class="ph"><h2>Passport</h2><p>${completed} of 52 Firsts stamped. ${52-completed} to go until your One Year Canadian party.</p>${CAP.fn&&CAP.activeWeek?'<button class="btn" id="weeklyFirst">Submit this week’s First</button>':''}</header>`;
+ let n=0;for(const[season,list]of FIRSTS){h+=`<div class="season">${season}</div><div class="grid">`;for(const f of list){n++;const st=CAP.fn?(CAP.stamps?.has(n)?'done':n===CAP.activeWeek?'now':''):(n<S.done+1&&!(n===S.week&&!S.weekDone)?'done':n===S.week?'now':'');h+=`<div class="stamp ${st}" title="Week ${n}: ${f}"><b>${n}</b>${f}</div>`}h+='</div>'}
  $('#pg-passport').innerHTML=h;
+ const weeklyFirst=$('#weeklyFirst');if(weeklyFirst)weeklyFirst.onclick=openWeeklySubmission;
  const prog=S.pts%400;
  const CAT=[['Free Coca-Cola, any 500 mL','At any Coke Spot partner',400],['Movie night for two','Cinema partner, drinks included',1500],['Cricket watch party, front row','Includes a combo meal',2500],['Pro hockey game, 2 tickets','Partner-funded',4000]];
  $('#pg-rewards').innerHTML=`<header class="ph"><h2>${fmt(S.pts)} pts</h2><p>${400-prog} pts to your next free Coca-Cola. Spend points like cash.</p></header>
  <div class="prize"><h3>A trip home to India</h3><span class="when">Grand prize, drawn at Week 52</span><p>Return flights and spending money. Each 1,000 pts buys one entry.</p><div class="row" style="margin-top:14px"><b>${S.entries} ${S.entries===1?'entry':'entries'}</b><span class="sp"></span><button class="btn sm" id="enter" ${S.pts<1000?'disabled':''}>Enter for 1,000 pts</button></div><small class="fine">No purchase necessary: free entry by mail. Skill-testing question required. Open to residents of Canada 18+.</small></div>
  <div class="card">${CAT.map((c,i)=>`<div class="rw"><div><b>${c[0]}</b><small>${c[1]}</small></div><button class="btn sm" data-r="${i}" ${S.pts<c[2]?'disabled':''}>${fmt(c[2])}</button></div>`).join('')}</div>
  <div class="card"><b>How to earn</b>${[['Weekly Experience','+100'],['Extra Coca-Cola purchase (max 5 a week)','+20'],['Event hub check-in','+50'],['Bring a newcomer friend','+50'],['4-week streak','+100']].map(r=>`<div class="rw"><span>${r[0]}</span><span class="cost">${r[1]}</span></div>`).join('')}</div>`;
+ if(CAP.fn) $('#pg-rewards').innerHTML=`<header class="ph"><h2><span id="verifiedBalance">${fmt(CAP.verifiedBalance??0)}</span> pts</h2><p>Verified openings and event check-ins</p></header><div class="card"><b>Earn points</b><p>Open a Coke with DrinkNN or check in at a staffed event.</p></div>`;
  const en=$('#enter');if(en)en.onclick=()=>{S.pts-=1000;S.entries++;save();hud();renderPages();toast('Entered! Good luck at Week 52')};
  document.querySelectorAll('[data-r]').forEach(b=>b.onclick=()=>{const c=CAT[+b.dataset.r];S.pts-=c[2];save();hud();renderPages();redeem(c[0])});
  $('#pg-me').innerHTML=`<header class="ph"><h2>${esc(CAP.me&&NAMES[CAP.me]||'Aarav S.')}</h2><p>From Delhi, in Brampton since August</p></header>
  <div class="card"><b>Verified newcomer</b>${CAP.user&&CAP.user.provider==='firebase'&&CAP.user.isAnon()?'<div class="rw"><span>Save your account<br><small>Sign in with Google so your points and squad follow you to a new phone</small></span><button class="btn sm" id="gSign">Sign in</button></div>':''}<div class="rw"><span>Email</span><span class="cost ok">Verified</span></div><div class="rw"><span>Phone (2-step code)</span><span class="cost ok">Verified</span></div><div class="rw"><span>Arrived in Canada</span><span class="cost">Within 12 months</span></div><small style="color:var(--mute)">We never ask for your permit or PR documents.</small></div>
- <div class="card"><b>DrinkNN: how we verify</b><div class="rw"><span>Opening sound<br><small>Detects the “psst” of a sealed Coke opening, on your phone</small></span></div><div class="rw"><span>Our CNN<br><small>Coke vs other drink, and cola poured in a glass (not an empty can)</small></span></div><div class="rw"><span>Can code<br><small>Best-before, plant and time read on your phone; each can counts once</small></span></div><div class="rw"><span>Risk score<br><small>Phone, timing and account signals; 30+ goes to a person, 60+ is rejected</small></span></div>
+ <div class="card"><a href="about.html">About Coca-Cola Experiences</a> ${CAP.fn?'<button class="btn sm ghost" id="accountButton">Account</button>':''}</div><div class="card"><b>Open a Coke for 10 points</b><button class="btn" id="drinkOpening" style="margin-top:10px">Start an opening check</button></div>
+ <div class="card"><b>DrinkNN: how we verify</b><div class="rw"><span>Opening sound<br><small>Listens for an opening sound during live capture</small></span></div><div class="rw"><span>Our CNN<br><small>Shows live feedback when a Coke package is detected</small></span></div><div class="rw"><span>Seal verification<br><small>Checks the same package before and after opening</small></span></div><div class="rw"><span>Risk score<br><small>Phone, timing and account signals; 30+ goes to a person, 60+ is rejected</small></span></div>
   <div class="rw" style="flex-wrap:wrap"><span style="flex:1;min-width:160px">CNN model<br><small id="cnnSt">${CNN.model?(CNN.builtin?'Built-in DrinkNN model: ':'Your model: ')+esc(CNN.labels.join(', ')):'Built-in DrinkNN model (Coke, other drink, nothing) loads on your first check. To use your team’s Teachable Machine model instead, load its zip or 3 files.'}</small></span><button class="btn sm" id="cnnBtn">Load model</button></div>
-  <button class="btn ghost" id="frBtn" style="margin-top:10px">Open fraud console</button></div>
+  <button class="btn ghost" id="frBtn" style="margin-top:10px">Open fraud console</button><button class="btn ghost" id="staffTickets" hidden style="margin-top:10px">Verify event tickets</button></div>
  <div class="card"><b>Privacy controls</b>
   ${[['share','Add my check-ins to hot spots','Grouped and anonymous, shown only where 10+ people checked in'],['aiOk','Let Claude check my photos','Off: a person reviews them instead'],['board','Show me on the leaderboard','Off: your points stay private'],['coarse','Approximate location only','Experiences show your neighbourhood, not your exact spot'],['family','Let family see my Passport','Only through links you share']].map(t=>`<div class="rw"><span>${t[1]}<br><small>${t[2]}</small></span><button class="toggle" role="switch" data-pv="${t[0]}" aria-checked="${!!S[t[0]]}" aria-label="${t[1]}"></button></div>`).join('')}
   <div class="rw"><span>Delete check-in photos after verification<br><small>Always on. Only photos you post are kept</small></span><button class="toggle" role="switch" aria-checked="true" aria-disabled="true" aria-label="Delete photos after verification, always on"></button></div></div>
@@ -535,9 +841,16 @@ function renderPages(){
   <div class="rw"><span>Squad<br><small>${S.squad?'You’re in squad '+esc(S.squad):'Not in a squad'}</small></span>${S.squad?'<button class="btn sm ghost" id="pvLeave">Leave</button>':''}</div></div>
  <div class="card"><b>Your data</b><p style="margin:4px 0 10px;color:var(--mute);font-size:14px">We keep: points, stamps, posts you choose to share, and receipt fingerprints (not receipt photos). We never ask for immigration documents and never sell data. Canadian privacy law (PIPEDA) gives you access and deletion rights.</p><button class="btn ghost" id="dlData">Download my data</button><button class="btn ghost" id="delData" style="margin-top:10px;color:#A80014">Delete my posts and account data</button></div>
  <button class="btn ghost" id="reset">Reset demo</button><p style="color:var(--mute);font-size:13px;text-align:center">BU111 Live Case #6 prototype. Not affiliated with The Coca-Cola Company</p>`;
+ const accountButton=$('#accountButton');if(accountButton)accountButton.onclick=openAccount;
+ $('#drinkOpening').onclick=()=>openOpeningCheck(!CAP.fn);
  $('#cnnBtn').onclick=()=>{const f=$('#file');f.accept='.zip,.json,.bin';f.multiple=true;f.removeAttribute('capture');f.onchange=async e=>{const fs=[...e.target.files];f.value='';f.multiple=false;if(!fs.length)return;$('#cnnSt').textContent='Loading…';try{const L=await cnnLoadFiles(fs);$('#cnnSt').textContent='Loaded: '+L.join(', ');toast('DrinkNN model loaded')}catch(err){$('#cnnSt').textContent='Couldn’t load: '+(err.message||'unknown');}};f.click()};
  const gs=$('#gSign');if(gs)gs.onclick=async()=>{gs.disabled=true;try{const u=await CAP.user.signIn();CAP.me=u.uid;NAMES[u.uid]=u.displayName||'';syncPlayer();renderPages();renderFeed();toast('Signed in as '+(u.displayName||'you'))}catch(e){gs.disabled=false;toast(e&&e.code==='auth/popup-blocked'?'Allow pop-ups to sign in':'Sign-in didn’t finish. Try again')}};
  $('#frBtn').onclick=()=>{tab('fraud');subscribeFraud();renderFraud()};
+ const staffTickets=$('#staffTickets');
+ if(CAP.fn&&CAP.user?.canEdit){
+  staffTickets.onclick=openStaffTickets;
+  CAP.user.canEdit().then(allowed=>{staffTickets.hidden=!allowed;}).catch(()=>{});
+ }
  const cf=$('#clrFr');if(cf)cf.onclick=()=>{S.friends=[];save();renderPages();renderFeed();toast('Friends list cleared')};const pl=$('#pvLeave');if(pl)pl.onclick=()=>{leaveSquad();renderPages()};
  document.querySelectorAll('[data-pv]').forEach(b=>b.onclick=()=>{const k=b.dataset.pv;S[k]=!S[k];save();renderPages();syncSocialPrivacy(k);toast(b.getAttribute('aria-label')+(S[k]?': on':': off'))});
  $('#dlData').onclick=exportData;$('#delData').onclick=confirmDelete;
@@ -570,10 +883,12 @@ function tab(t){document.querySelectorAll('nav button').forEach(b=>{if(b.dataset
 document.querySelectorAll('nav button').forEach(b=>b.onclick=()=>tab(b.dataset.tab));
 
 // ---------- onboarding ----------
-function onboard(){const o=$('#onb');o.style.display='flex';
- o.classList.add('photo');o.innerHTML=`<div class="logo">Coca-Cola Experiences</div><h2>Every first in Canada, shared.</h2><p>A new Canadian First every week, with other newcomers. Snap it, earn points, win a trip home to India.</p><button class="btn" id="o1">Get started</button>`;
- $('#o1').onclick=()=>{o.classList.remove('photo');o.innerHTML=`<div class="logo">Coca-Cola Experiences</div><h2>Verify it’s you</h2><label>Email</label><div class="field">aarav.s@example.com</div><label>Phone</label><div class="field">+1 (647) 555-0134</div><label>We texted you a 6-digit code</label><div class="code">${'482916'.split('').map(c=>`<span>${c}</span>`).join('')}</div><button class="btn" id="o2">Verify and continue</button>`;
-  $('#o2').onclick=()=>{o.style.display='none';S.onb=false;save();$('#coach').style.opacity=1}}}
+function onboard() {
+  const panel = $('#onb');
+  panel.style.display = 'flex';
+  panel.innerHTML = '<div class="logo">Coca-Cola Experiences</div><h2>Make a first this week.</h2><p>Try a new Canadian experience and collect a Passport stamp.</p><button class="btn" id="welcomeContinue">Explore the app</button><a href="about.html" style="color:inherit">How it works</a>';
+  $('#welcomeContinue').onclick = () => { panel.style.display = 'none'; S.onb = false; save(); };
+}
 
 
 // ---------- squads + friends ----------
@@ -648,7 +963,7 @@ function togetherBonus(){
 const HR=3600e3;
 function at(dd,h,m){const d=new Date();d.setDate(d.getDate()+dd);d.setHours(h,m||0,0,0);return +d}
 const T0=Date.now();
-const EVENTS=[
+let EVENTS=[
  {id:'e-cricket',pin:'h1',title:'Cricket watch party',start:T0-40*60e3,dur:3.5*HR,cap:80,going:36,here:29,pts:50,what:'Same match, same Coke. Big screen, chai and cold drinks. Bring someone from your squad.'},
  {id:'e-skate',pin:'h2',title:'Bhangra skate night',start:at(1,20),dur:3*HR,cap:120,going:59,here:0,pts:50,what:'Skates to borrow, music on, first-timers welcome. Volunteers teach you to stop before the boards.'},
  {id:'e-friendsgiving',pin:'h3',title:'Desi Friendsgiving potluck',start:at(3,18,30),dur:3*HR,cap:40,going:37,here:0,pts:50,what:'Bring one dish from home, try a turkey for the first time. Coca-Cola and plates provided.'},
@@ -683,7 +998,7 @@ function drawEvSheet(){
  const near=p&&dist(p)<=RANGE;
  let main;
  if(inDoor)main='<button class="btn" disabled>Checked in. +'+e.pts+' pts added</button>';
- else if(mine&&live)main=near?'<button class="btn" id="evDoor">Check in at the door</button>':'<button class="btn" id="evWalk">Walk there to check in</button>';
+ else if(mine&&live)main=(near||CAP.fn)?'<button class="btn" id="evDoor">Check in at the door</button>':'<button class="btn" id="evWalk">Walk there to check in</button>';
  else if(mine)main='<button class="btn ghost" id="evCancel">Cancel my RSVP</button>';
  else main=`<button class="btn" id="evGo">${full?'Join the waitlist':'I’m going'}</button>`;
  sheet(`<span class="tag purple" data-evsheet>${live?'Happening now':'Event'}</span><h3 id="shT">${esc(e.title)}</h3><div style="color:var(--mute)">${esc(e.where)}</div>
@@ -691,14 +1006,14 @@ function drawEvSheet(){
  <p style="margin:0 0 12px">${esc(e.what)}</p>
  ${sqg.length?`<div class="row" style="margin:0 0 14px;gap:10px">${avs(sqg)}<small style="color:var(--mute)">${esc(sqg.map(r=>nameOf(r).split(' ')[0]).join(' and '))} from your squad ${sqg.length===1?'is':'are'} going</small></div>`:''}
  ${mine&&!live&&!inDoor?'<p class="ok" style="margin:0 0 12px">You’re going. Check in at the door when it starts.</p>':''}
- ${main}<div class="row" style="gap:10px;margin-top:10px"><button class="btn ghost" id="evCal">Remind me</button><button class="btn ghost" id="evMap">Show on map</button></div>`);
+ ${main}<div class="row" style="gap:10px;margin-top:10px"><button class="btn ghost" id="evCal">Remind me</button>${p?'<button class="btn ghost" id="evMap">Show on map</button>':''}</div>`);
  const b=id=>$('#'+id);
  if(b('evGo'))b('evGo').onclick=()=>rsvp(e,true);
  if(b('evCancel'))b('evCancel').onclick=()=>rsvp(e,false);
  if(b('evWalk'))b('evWalk').onclick=()=>{EVS.open=null;walkTo(p)};
  if(b('evDoor'))b('evDoor').onclick=()=>doorTicket(e);
  b('evCal').onclick=()=>calendar(e);
- b('evMap').onclick=()=>{EVS.open=null;closeSheet();tab('map');cam.x=p.x;cam.y=p.y+80}}
+ if(p)b('evMap').onclick=()=>{EVS.open=null;closeSheet();tab('map');cam.x=p.x;cam.y=p.y+80}}
 function walkTo(p){closeSheet();const d=dist(p);if(d<=RANGE)return;const k=(d-RANGE*.6)/d;tab('map');tgt={x:AV.x+(p.x-AV.x)*k,y:AV.y+(p.y-AV.y)*k,pin:p};cam.x=AV.x;cam.y=AV.y+80;toast('Walking… keep the app open')}
 async function rsvp(e,yes){
  S.rsvp=(S.rsvp||[]).filter(x=>x!==e.id);if(yes)S.rsvp.push(e.id);save();
@@ -707,7 +1022,90 @@ async function rsvp(e,yes){
  drawEvSheet();renderEvents()}
 function qrCells(seed){let cells='';const r=(s=>()=>(s=(s*48271)%2147483647)/2147483647)(seed%2147483646+1);
  for(let y=0;y<21;y++)for(let x=0;x<21;x++){const f=(x<7&&y<7)||(x>13&&y<7)||(x<7&&y>13);const k=f?((x%14===0||x%14===6||y%14===0||y%14===6)||(x%14>=2&&x%14<=4&&y%14>=2&&y%14<=4)):r()<.5;cells+=`<i class="${k?'k':''}"></i>`}return cells}
+async function showVerifiedTicket(event) {
+  sheet(`<h3 id="shT">${esc(event.title)}</h3><p role="status">Preparing your ticket…</p><button class="btn ghost" id="later">Back</button>`);
+  $('#later').onclick = drawEvSheet;
+  const panel = $('#sheetBody').firstElementChild;
+  try {
+    const { data } = await CAP.fn('issueEventTicket')({ eventId: event.id });
+    if (EVS.open !== event || !panel.isConnected) return;
+    if (data.checkedIn) {
+      sheet(`<h3 id="shT">${esc(event.title)}</h3><p>Checked in. ${fmt(data.points)} points recorded.</p><button class="btn" id="later">Done</button>`);
+      $('#later').onclick = closeSheet;
+      return;
+    }
+    sheet(`<h3 id="shT">Door ticket</h3><p>Show this ticket to event staff. It expires in 10 minutes or when check-in closes.</p>
+      <div id="verifiedTicketQR" style="text-align:center"></div>
+      <p style="overflow-wrap:anywhere;text-align:center"><strong>${esc(data.ticket)}</strong></p>
+      <button class="btn ghost" id="later">Back</button>`);
+    $('#later').onclick = drawEvSheet;
+    const target = $('#verifiedTicketQR');
+    if (!window.qrcode) await loadScript('https://cdn.jsdelivr.net/npm/qrcode-generator@1.4.4/qrcode.js');
+    const qr = window.qrcode(0, 'M');
+    qr.addData(data.ticket);
+    qr.make();
+    target.innerHTML = qr.createImgTag(5, 16, 'Door ticket QR code');
+  } catch (error) {
+    if (EVS.open !== event || !panel.isConnected) return;
+    sheet(`<h3 id="shT">Ticket unavailable</h3><p>${esc(error.message)}</p><button class="btn ghost" id="later">Back</button>`);
+    $('#later').onclick = drawEvSheet;
+  }
+}
+
+function openStaffTickets() {
+  if (!CAP.fn) { toast('Connect to Firebase to verify tickets.'); return; }
+  sheet(`<h3 id="shT">Verify an event ticket</h3>
+    <label for="staffTicketCode">Ticket code</label>
+    <input id="staffTicketCode" autocomplete="off" autocapitalize="none" placeholder="CCE1:…" style="width:100%;margin:8px 0">
+    <button class="btn" id="staffVerify">Check in attendee</button>
+    <button class="btn ghost" id="staffScan" style="margin-top:8px">Scan QR from photo</button>
+    <p id="staffTicketStatus" role="status"></p>`);
+  const input = $('#staffTicketCode');
+  const status = $('#staffTicketStatus');
+  const verify = $('#staffVerify');
+  const scan = $('#staffScan');
+  verify.onclick = async () => {
+    verify.disabled = true;
+    status.textContent = 'Checking ticket…';
+    try {
+      const { data } = await CAP.fn('redeemEventTicket')({ ticket: input.value.trim() });
+      status.textContent = data.alreadyCheckedIn ? 'This attendee is already checked in.' :
+        `Checked in. ${data.points} points awarded.`;
+    } catch (error) {
+      status.textContent = error.message;
+    } finally {
+      verify.disabled = false;
+    }
+  };
+  scan.onclick = async () => {
+    const photo = await pickFile('image/*', 'environment');
+    if (!photo) return;
+    try {
+      if (!window.jsQR) await loadScript('https://cdn.jsdelivr.net/npm/jsqr@1.4.0/dist/jsQR.js');
+      const url = URL.createObjectURL(await shrink(photo, 1200));
+      try {
+        const image = await loadImg(url);
+        const canvas = document.createElement('canvas');
+        canvas.width = image.width;
+        canvas.height = image.height;
+        const context = canvas.getContext('2d');
+        context.drawImage(image, 0, 0);
+        const bitmap = context.getImageData(0, 0, canvas.width, canvas.height);
+        const result = window.jsQR(bitmap.data, bitmap.width, bitmap.height);
+        if (!result?.data.startsWith('CCE1:')) throw new Error('No event ticket QR found. Enter the printed code.');
+        input.value = result.data;
+        status.textContent = 'Ticket read. Confirm the check-in.';
+      } finally {
+        URL.revokeObjectURL(url);
+      }
+    } catch (error) {
+      status.textContent = error.message || 'Could not scan this photo. Enter the printed code.';
+    }
+  };
+}
+
 function doorTicket(e){
+ if(CAP.fn) return showVerifiedTicket(e);
  const seed=[...(e.id+(CAP.me||'me'))].reduce((a,c)=>a*31+c.charCodeAt(0)>>>0,7),code='EV-'+(seed%1679616).toString(36).toUpperCase().padStart(4,'0');
  sheet(`<span class="tag purple">Door ticket</span><h3 id="shT">${esc(e.title)}</h3><p style="margin:0;color:var(--mute)">Show this at the door. Staff scan it to check you in. Works once, tonight only.</p><div class="qr" aria-label="Your door ticket QR code">${qrCells(seed)}</div><div style="text-align:center;font:700 22px var(--f);letter-spacing:.04em;margin-bottom:14px">${code}</div><button class="btn" id="evScan">Door staff scanned it (demo)</button><button class="btn ghost" id="later" style="margin-top:10px">Back</button>`);
  $('#later').onclick=drawEvSheet;
@@ -732,19 +1130,46 @@ function drawLive(t){
   cx.textAlign='center';cx.fillText(txt,sx+5,y+4)}}
 
 
-// ---------- Firebase backend (used when firebase-config.js sets window.FIREBASE_CONFIG and the app runs outside claude.ai) ----------
-function loadScript(src){return new Promise((ok,no)=>{const t=document.createElement('script');t.src=src;t.onload=ok;t.onerror=()=>no(new Error('Couldn’t load '+src));document.head.appendChild(t)})}
-async function firebaseCaps(){
+// ---------- Firebase backend ----------
+async function firebaseConfig() {
+  if (window.FIREBASE_CONFIG) return window.FIREBASE_CONFIG;
+  if (!/\.(web\.app|firebaseapp\.com)$/.test(location.hostname)) return null;
+  try {
+    const response = await fetch('/__/firebase/init.json', { signal: AbortSignal.timeout(4000) });
+    if (!response.ok) return null;
+    const config = await response.json();
+    return config.apiKey && config.projectId && config.appId ? config : null;
+  } catch (error) {
+    console.warn('Could not load the Firebase Hosting configuration', error);
+    return null;
+  }
+}
+function loadFirebaseScript(src){return new Promise((ok,no)=>{const t=document.createElement('script');t.src=src;t.onload=ok;t.onerror=()=>no(new Error('Couldn’t load '+src));document.head.appendChild(t)})}
+async function firebaseCaps(config){
  const B='https://cdn.jsdelivr.net/npm/firebase@10.14.1/';
  try{
-  for(const f of ['firebase-app-compat.js','firebase-auth-compat.js','firebase-firestore-compat.js','firebase-storage-compat.js','firebase-functions-compat.js'])await loadScript(B+f);
-  const app=firebase.initializeApp(window.FIREBASE_CONFIG),auth=firebase.auth(),fs=firebase.firestore(),st=firebase.storage();
+  for(const f of ['firebase-app-compat.js','firebase-auth-compat.js','firebase-firestore-compat.js','firebase-storage-compat.js','firebase-functions-compat.js'])await loadFirebaseScript(B+f);
+  const app=firebase.initializeApp(config),auth=firebase.auth(),fs=firebase.firestore();
   const fns=app.functions(window.FIREBASE_REGION||'northamerica-northeast1');
   await new Promise(r=>{const off=auth.onAuthStateChanged(()=>{off();r()})});
   if(!auth.currentUser)await auth.signInAnonymously();
   const saveProfile=u=>u&&u.displayName?fs.doc('profiles/'+u.uid).set({uid:u.uid,name:u.displayName,ts:Date.now()},{merge:true}).catch(()=>{}):null;
   saveProfile(auth.currentUser);
   const user={provider:'firebase',
+   emailAccount:async(email,password,register)=>{
+    if(!register){await auth.signInWithEmailAndPassword(email,password);return}
+    const credential=firebase.auth.EmailAuthProvider.credential(email,password);
+    const result=auth.currentUser?.isAnonymous
+      ?await auth.currentUser.linkWithCredential(credential)
+      :await auth.createUserWithEmailAndPassword(email,password);
+    await result.user.sendEmailVerification();
+   },
+   refreshEmail:async()=>{
+    await auth.currentUser.reload();
+    await auth.currentUser.getIdToken(true);
+    return auth.currentUser.emailVerified;
+   },
+   verified:()=>!!auth.currentUser?.emailVerified,
    id:async()=>auth.currentUser&&auth.currentUser.uid,
    isAnon:()=>!!(auth.currentUser&&auth.currentUser.isAnonymous),
    profiles:async ids=>{const out={};await Promise.all(ids.map(async i=>{try{const d=await fs.doc('profiles/'+i).get();if(d.exists)out[i]={name:d.data().name||''}}catch(e){}}));return out},
@@ -753,7 +1178,7 @@ async function firebaseCaps(){
     try{r=cur&&cur.isAnonymous?await cur.linkWithPopup(p):await auth.signInWithPopup(p)}
     catch(e){if(e.code==='auth/credential-already-in-use'&&e.credential)r=await auth.signInWithCredential(e.credential);else throw e}
     await saveProfile(r.user);return r.user}};
-  const assets={upload:async blob=>{const ref=st.ref('posts/'+auth.currentUser.uid+'/'+Date.now()+'.jpg');await ref.put(blob,{contentType:blob.type||'image/jpeg'});return{id:await ref.getDownloadURL()}}};
+  const assets=config.storageBucket?{upload:async blob=>{const ref=firebase.storage().ref('posts/'+auth.currentUser.uid+'/'+Date.now()+'.jpg');await ref.put(blob,{contentType:blob.type||'image/jpeg'});return{id:await ref.getDownloadURL()}}}:null;
   CAP.backend='firebase';CAP.fn=name=>fns.httpsCallable(name);
   return [fs,user,assets]}
  catch(e){console.error(e);toast('Couldn’t reach Firebase. Your check-ins still work on this phone');return [null,null,null]}}
@@ -768,18 +1193,56 @@ async function fraudSignals(lot,dev){
   const s3=await CAP.db.collection('checks').where('uid','==',CAP.me||'-').orderBy('ts','desc').limit(10).get();o.mine24=s3.docs.filter(d=>Date.now()-(+d.data().ts)<864e5).length;return o}
  catch(e){return null}}
 
+async function startStreetMap() {
+  const host = $('#realMap'), status = host.querySelector('.map-status');
+  try {
+    if (!window.L) await loadScript('https://cdn.jsdelivr.net/npm/leaflet@1.9.4/dist/leaflet.js');
+    const map = L.map(host, { zoomControl: false }).setView([43.7315, -79.7624], 13);
+    const layer = L.tileLayer(window.CCE_MAP_TILES || 'https://tile.openstreetmap.org/{z}/{x}/{y}.png', {
+      maxZoom: 19,
+      attribution: window.CCE_MAP_ATTRIBUTION || '&copy; <a href="https://www.openstreetmap.org/copyright">OpenStreetMap</a> contributors'
+    });
+    let loaded = false;
+    layer.once('tileload', () => { loaded = true; status.remove(); });
+    layer.on('tileerror', () => { if (!loaded) status.textContent = 'Map tiles unavailable. Check your connection.'; });
+    layer.addTo(map);
+    let marker;
+    $('#meBtn').onclick = () => {
+      if (!navigator.geolocation) { toast('Location is unavailable.'); return; }
+      navigator.geolocation.getCurrentPosition(({ coords }) => {
+        const position = [coords.latitude, coords.longitude];
+        if (marker) marker.setLatLng(position);
+        else marker = L.circleMarker(position, { radius: 8, color: '#fff', weight: 3, fillColor: '#b00009', fillOpacity: 1 }).addTo(map);
+        map.setView(position, 16);
+      }, () => toast('Allow location to centre the map.'), { timeout: 8000 });
+    };
+  } catch (error) {
+    status.textContent = 'Street map temporarily unavailable.';
+    console.warn(error);
+  }
+}
+
 // ---------- boot ----------
-hud();syncHeat();renderPages();if(S.onb)onboard();else{$('#onb').style.display='none';$('#coach').style.opacity=S.weekDone?0:1}
+hud();syncHeat();renderPages();$('#onb').style.display='none';
 if(location.hash==='#invite')toast('You were invited! Finish Week 1 and you both get +50');
 {const hm=location.hash.match(/squad=([A-Za-z0-9]{6})/);if(hm){pendingCode=hm[1].toUpperCase();FEED.mode='squad';tab('feed');toast('Join the squad with code '+pendingCode)}}
 $('#evBtn').onclick=()=>tab('events');renderEvents();
-requestAnimationFrame(draw);
+$('#weekCard').onclick=openWeeklySubmission;
+$('#homeOpening').onclick=()=>openOpeningCheck(!CAP.fn);
+if (!drinkNNDemo) startStreetMap();
+if (drinkNNDemo) {
+  $('#onb').style.display='none';
+  openDrinkNNDemo();
+}
 (async()=>{
+ if (drinkNNDemo) return;
  let db,user,sample=null,assets,dl=null;
- if(window.FIREBASE_CONFIG&&!window.claude){[db,user,assets]=await firebaseCaps()}
+ const config = window.claude ? null : await firebaseConfig();
+ if(config){[db,user,assets]=await firebaseCaps(config)}
  else [db,user,sample,assets,dl]=await Promise.all(['db','user','sample','assets','downloads'].map(use));
  Object.assign(CAP,{db,user,sample,assets,dl});
  if(sample&&sample.limits){try{CAP.imgs=!!(await sample.limits()).images}catch(e){}}
  if(user){try{CAP.me=await user.id()}catch(e){}if(CAP.me)names([CAP.me])}
+ await Promise.all([loadCampaign(),loadCloudAccount()]);
  subscribeFeed();subscribeSocial();syncPlayer();renderPages();renderEvents();cnnRestore().then(()=>renderPages())})();
 }
