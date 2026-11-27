@@ -156,7 +156,7 @@ One committed brand red over warm, red-tinted neutrals; no second accent hue in 
 ### Primary
 - **Coke Red** (#E30613): The field colour of every header, the active tab, primary pills, completed stamps, cap avatars and badges, selection highlight and the focus ring. This red was chosen over the brighter #F40009 because it holds WCAG AA (about 4.8:1) with white text in both directions.
 - **Bright Red** (#D9000F): Used only as the top-left start of the 165° red gradient on the house card and the prize card. It is never a flat fill.
-- **Deep Red** (#B8000A): The gradient end and the depth colour. It is also the text colour on white or blush surfaces that sit on red (white pills in the header, the streak pill, ghost buttons, tags, the selected segment), and its translucent form tints the house card's lift shadow.
+- **Deep Red** (#B8000A): The gradient end and the depth colour. It is also the text colour on white or blush surfaces that sit on red (white pills in the header, the streak pill, ghost buttons, tags, the selected segment), and the highlighted name of the current house in rankings. Its translucent form tints the house card's lift shadow.
 
 ### Secondary
 - **Blush** (#FDE8E7): The quiet red. It fills ghost buttons, the current house's row in rankings and un-done housemate avatars, and draws the inset ring around the empty house card.
@@ -164,7 +164,7 @@ One committed brand red over warm, red-tinted neutrals; no second accent hue in 
 ### Neutral
 - **Warm Ground** (#F7F1F0): The page background beneath the cards. It carries a faint red tint and is never pure grey.
 - **Card White** (#FFFFFF): Cards, the tab bar (97% opaque), the white pill on red, and all text on red.
-- **Warm Ink** (#1C1617): Body and heading text. It is a warm near-black, never #000. It also fills the demo-data badge.
+- **Warm Ink** (#1C1617): Body and heading text. It is a warm near-black, never #000.
 - **Secondary Ink** (#6E6264): Supporting lines under titles and the text of disabled buttons.
 - **Muted Ink** (#7A6E70): Inactive tab labels and meta text.
 - **Tertiary Ink** (#A99C9E): Unreached stamps and other future-state marks only. It falls below AA for text, so it never carries information on its own.
@@ -176,14 +176,14 @@ One committed brand red over warm, red-tinted neutrals; no second accent hue in 
 
 **The Only Hue Rule.** No other hue competes with red in the shell; the one exception is a small gold (#FFC23D) streak flame. Third-party imagery that brings its own colour, such as the map tiles, is desaturated (grayscale(1) contrast(.9) brightness(1.06)).
 
-**The Deep Red Text Rule.** Red text on a light surface uses Deep Red, not Coke Red, wherever it must read as text (pill labels, tags, the selected segment, ghost buttons).
+**The Deep Red Text Rule.** Red text on a light surface uses Deep Red, not Coke Red, wherever it must read as text (pill labels, tags, the selected segment, ghost buttons, the current house's name in rankings).
 
 ## Typography
 
 **Display Font:** TCCC Unity Headline (with Figtree, then system-ui)
 **Body Font:** TCCC Unity Text (with Figtree, then system-ui, -apple-system, Segoe UI, Roboto)
 
-**Character:** A heavy, friendly, tightly tracked display voice for names, numbers and actions over a plain, highly legible text face for everything you read. TCCC Unity is a team-supplied brand asset that is not in the repository yet, so the shipped build renders in Figtree (weights 500 to 900 from Google Fonts).
+**Character:** A heavy, friendly, tightly tracked display voice for names, numbers and actions over a plain, highly legible text face for everything you read. TCCC Unity is a team-supplied brand asset that is not in the repository yet, so the shipped build renders in Figtree (weights 500 to 900 from Google Fonts). The legacy stylesheet still declares local() aliases named "Unity Text" and "Unity Headline"; they are the same sanctioned brand family, and the brand layer's stacks override them.
 
 ### Hierarchy
 - **Display** (800, 40px, 1.0, -0.02em): The title in the red header on each top-level screen ("Passport", "Spend the pot", "House ranks").
@@ -191,8 +191,8 @@ One committed brand red over warm, red-tinted neutrals; no second accent hue in 
 - **Figure** (800, 30px, 1.0, tabular): The pot total on the house card, which counts up when points land.
 - **Title** (700, 20 to 22px, 1.1): Card titles and season headings ("Top houses this season", "Fall").
 - **Action** (800, 19px): Primary pill labels and short card titles ("Open a Coke", "Around you").
-- **Body** (500, 16px, 1.4): Rows, list items and running text. Supporting lines are 15px in Secondary Ink, and the house card's status line is 15px/1.4 white with its count in 800.
-- **Label** (700 to 800, 12 to 13px): Stamp captions, pot captions ("pts in the pot"), the demo badge.
+- **Body** (500, 16px, 1.4): Rows, list items and running text. Supporting lines are 15px in Secondary Ink, and the house card's status line is 15px/1.4 white with its count in 800. Numbers stay bound to their units with non-breaking spaces ("500 mL", "×1.5 for 2+") so a figure never wraps away from what it counts.
+- **Label** (700 to 800, 12 to 13px): Stamp captions, pot captions ("pts in the pot"), the demo-data pill.
 
 ### Named Rules
 **The Tabular Figures Rule.** Every number (pot, points, ranks, stamp numbers, costs) is set with tabular figures. The body sets `"tnum" 1` globally, and display numbers repeat it.
@@ -212,7 +212,7 @@ Touch targets are at least 44px (map tools 44px, small pills 40px tall within pa
 A soft, warm hybrid. White cards lift off the ground with one low two-layer ambient shadow. Red surfaces get a red-tinted lift, and the house card adds a 1px inner top highlight. Nothing uses blur or glass. The redesign strips backdrop-filter from the header pills, the map tools and the legend.
 
 ### Shadow Vocabulary
-- **Card ambient** (`box-shadow: 0 1px 2px rgba(28,22,23,.05), 0 6px 18px rgba(28,22,23,.06)`): Every white card, the map legend, the demo badge.
+- **Card ambient** (`box-shadow: 0 1px 2px rgba(28,22,23,.05), 0 6px 18px rgba(28,22,23,.06)`): Every white card and the map legend.
 - **House lift** (`box-shadow: 0 12px 26px rgba(184,0,10,.28), inset 0 1px 0 rgba(255,255,255,.18)`): The house card. The prize card uses the same lift at .25 without the highlight.
 - **Red pill glow** (`box-shadow: 0 6px 14px rgba(227,6,19,.25)`): The full-width primary pill inside a white card.
 - **On-red pill shadow** (`box-shadow: 0 6px 14px rgba(120,0,6,.25)`): The white primary pill sitting on the red header.
@@ -242,6 +242,7 @@ Tactile, confident pills.
 - **Shadow Strategy:** Card ambient (see Elevation & Depth).
 - **Border:** None. Rows inside a card are divided by Hairline.
 - **Internal Padding:** 18px (14px 18px on list cards).
+- **Row values:** The trailing value in a row (points, multipliers) is Secondary Ink and right-aligned, and may wrap onto two lines within 55% of the row rather than crowd the label.
 
 ### Navigation
 - **Tab bar:** White at 97% opacity with a hairline top border. Each tab is an SVG icon over a 700-weight label in Muted Ink.
@@ -251,6 +252,8 @@ Tactile, confident pills.
 
 ### Red Header
 The flat Coke Red field that opens every top-level screen: a Display title, a 17px/600 white supporting line, and optionally one white pill or a segmented control, rounded 30px at the bottom. On Home it carries the logo slot, the app name and the streak pill (white, Deep Red figures, gold flame SVG).
+
+**Demo marker.** Only on the sample-data route, each red header opens with an in-flow pill reading "Sample house · demo data": 13px/700 white on a translucent dark track (rgba(0,0,0,.25)), 4px 10px padding, full pill, 10px above the title. It sits in the header's flow and never overlays content.
 
 ### House Card (signature)
 The hero of the app and the home of the pot. A 165° gradient from Bright Red to Deep Red with the house lift. Top row: house name (Headline) at left, pot total (Figure) with "pts in the pot" at right. Then up to eight 40px bottle-cap faces: white with Deep Red initials when that housemate has done this week's First, translucent white (24%) when not, and a 12% "+" cap when the house is under two people. One status line closes it ("3 of 5 did First hockey on TV · 640 pts to a T-shirt"). When the user has no house, the empty state is a white card with a Blush inset ring, the name in Coke Red, and a full-width red "Set up my house" pill.
