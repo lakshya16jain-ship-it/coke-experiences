@@ -29,7 +29,7 @@ jobs:
           mkdir -p assets
           cp public/icons/icon-512.png assets/icon-only.png
           cp public/icons/icon-512.png assets/icon-foreground.png
-          convert -size 1024x1024 xc:'#E3001B' assets/icon-background.png
+          node scripts/solid-png.mjs assets/icon-background.png '#E3001B' 1024
           npx @capacitor/assets generate --android --iconBackgroundColor '#E3001B' --splashBackgroundColor '#E3001B'
           # Never ship an adaptive icon that points at a missing background layer.
           if ! ls android/app/src/main/res/mipmap-*/ic_launcher_background.png >/dev/null 2>&1; then
