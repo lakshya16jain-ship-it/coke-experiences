@@ -887,10 +887,11 @@ function watchPool(){
  if(code&&CAP.db)poolUnsub=CAP.db.doc('squadPools/'+code).onSnapshot(d=>{CAP.pool=d.exists?d.data():{earned:0,spent:0,contributions:{}};updateBalance();renderFeed()},()=>{});
  updateBalance()}
 function updateBalance(){
+ const before=CAP.verifiedBalance;
  const pool=S.squad?CAP.pool:null;
  CAP.verifiedBalance=pool?(pool.earned??0)-(pool.spent??0):(CAP.personal??0);
  CAP.prizeEntries=pool?(pool.prizeEntries??0):(CAP.personalEntries??0);
- hud();renderHouseCard();if($('#pg-rewards'))renderCloudRewards()}
+ hud();renderHouseCard();if(before!=null&&CAP.verifiedBalance>before)FX.fizz($('#houseCard'));if($('#pg-rewards'))renderCloudRewards()}
 async function loadCloudAccount(){
   if (!CAP.fn || !CAP.me || !CAP.db) return;
   const user=CAP.me;
@@ -1062,7 +1063,7 @@ async function storyCard(f,caption){
  if(CAP.dl){try{await CAP.dl.save({filename:`week-${S.week}-story.png`,data:blob});toast('Story image saved');return}catch(e){}}
  const url=URL.createObjectURL(blob);sheet(`<span class="tag">Story card</span><h3 id="shT">Your Week ${S.week} story</h3><img src="${url}" alt="Story card" style="width:60%;display:block;margin:10px auto;border-radius:14px"><p class="sub" style="text-align:center">Saving isn’t available in this view. Long-press or right-click the image to save it.</p><button class="btn" id="later">Done</button>`);$('#later').onclick=closeSheet}
 
-const FEED={posts:[],pub:[],sqp:[],cheers:[],comments:[],players:[],mode:'posts',status:'loading'};
+const FEED={posts:[],pub:[],sqp:[],cheers:[],comments:[],players:[],mode:'squad',status:'loading'};
 let sqUnsub=null,sqSubFor='';
 function mergePosts(){FEED.posts=[...FEED.pub,...FEED.sqp].sort((a,b)=>(+b.ts||0)-(+a.ts||0))}
 function subSquadPosts(){const db=CAP.db;if(!db||sqSubFor===(S.squad||''))return;sqSubFor=S.squad||'';if(sqUnsub){try{sqUnsub()}catch(e){}sqUnsub=null}FEED.sqp=[];mergePosts();
@@ -1082,7 +1083,7 @@ const nameOf=o=>o.demoName||NAMES[o.uid]||(o.uid===CAP.me?'You':'Newcomer');
 const initials=n=>n.split(/\s+/).map(w=>w[0]||'').join('').slice(0,2).toUpperCase();
 function renderFeed(){renderHouseCard();
  const pg=$('#pg-feed');if(!pg)return;
- const who0=FEED.who||'all';let h=`<header class="ph"><h2>Feed</h2><p>Newcomers’ Firsts in Brampton this week</p><div class="seg" role="group" aria-label="Feed view"><button data-m="posts" data-who="all" aria-pressed="${FEED.mode==='posts'&&who0==='all'}">Everyone</button><button data-m="posts" data-who="fr" aria-pressed="${FEED.mode==='posts'&&who0==='fr'}">Friends</button><button data-m="squad" aria-pressed="${FEED.mode==='squad'}">House</button><button data-m="lb" aria-pressed="${FEED.mode==='lb'}">Ranks</button></div></header>`;
+ const who0=FEED.who||'all';let h=`<header class="ph"><h2>${FEED.mode==='lb'?'House ranks':FEED.mode==='posts'?'Firsts feed':esc((S.squad&&squadOf(S.squad)?.name)||'Your house')}</h2><p>${FEED.mode==='lb'?'Houses ranked on total points this season':FEED.mode==='posts'?'What houses around you did this week':'Everyone you live with, one points pot'}</p><div class="seg" role="group" aria-label="House view"><button data-m="squad" aria-pressed="${FEED.mode==='squad'}">House</button><button data-m="lb" aria-pressed="${FEED.mode==='lb'}">Ranks</button><button data-m="posts" data-who="all" aria-pressed="${FEED.mode==='posts'&&who0==='all'}">Everyone</button><button data-m="posts" data-who="fr" aria-pressed="${FEED.mode==='posts'&&who0==='fr'}">Friends</button></div></header>`;
  if(FEED.mode==='squad'){pg.innerHTML=h+squadHTML();pg.querySelectorAll('[data-m]').forEach(b=>b.onclick=()=>{FEED.mode=b.dataset.m;if(b.dataset.who)FEED.who=b.dataset.who;renderFeed()});wireSquad(pg);names(SOC.members.map(m=>m.uid));return}
  if(FEED.status==='off')h+=`<div class="empty">The shared Feed needs you signed in on claude.ai. Your own check-ins still work.</div>`;
  else if(FEED.status==='err')h+=`<div class="empty">The Feed can’t be reached right now.</div>`;
@@ -1222,7 +1223,8 @@ function confirmDelete(){
 function tab(t){document.querySelectorAll('nav button').forEach(b=>{if(b.dataset.tab===t)b.setAttribute('aria-current','page');else b.removeAttribute('aria-current')});
  const was=document.querySelector('.page.show')?.id;
  document.querySelectorAll('.page').forEach(p=>p.classList.toggle('show',p.id==='pg-'+t));
- if(was!=='pg-'+t)FX.page($('#pg-'+t));if(t==='fraud'){document.querySelector('nav button[data-tab=me]').setAttribute('aria-current','page')}if(t==='events'){document.querySelector('nav button[data-tab=map]').setAttribute('aria-current','page');renderEvents()}closeSheet()}
+ if(was!=='pg-'+t)FX.page($('#pg-'+t));
+ if(t==='map'&&CAP.map)setTimeout(()=>CAP.map.invalidateSize(),60);if(t==='fraud'){document.querySelector('nav button[data-tab=me]').setAttribute('aria-current','page')}if(t==='events'){document.querySelector('nav button[data-tab=map]').setAttribute('aria-current','page');renderEvents()}closeSheet()}
 document.querySelectorAll('nav button').forEach(b=>b.onclick=()=>tab(b.dataset.tab));
 
 // ---------- onboarding ----------
@@ -1335,7 +1337,7 @@ function startHouseDemo(){
  FEED.status='ok';houseAsked=true;S.squad='ELM42K';MEM.loaded=true;
  CAP.pool={earned:1360,spent:0,prizeEntries:0,contributions:Object.fromEntries(house)};
  setAccountGate(false);updateBalance();hud();renderPages();renderFeed();renderEvents();renderHouseCard();startStreetMap();
- toast('Demo house: sample data, nothing is saved')}
+ }
 async function createSquad(name,busy){
  name=String(name||'').trim().slice(0,32);if(!name)return toast('Give your house a name');
  const r=await squadCall('createSquad',{name},busy);if(!r)return;
@@ -1359,9 +1361,9 @@ function squadHTML(){
   ${SOC.squads.some(s=>s.sample)?`<p class="sample" style="text-align:center">Try the sample squad code DESI26</p>`:''}`}
  const ms=membersOf(sq.id).map(m=>({...m,st:statOf(m.uid)})).sort((a,b)=>doneThisWeek(b.uid)-doneThisWeek(a.uid)||(CAP.pool?.contributions?.[b.uid]??0)-(CAP.pool?.contributions?.[a.uid]??0));
  const n=ms.length,doneN=ms.filter(m=>doneThisWeek(m.uid)).length,streak=n?Math.min(...ms.map(m=>doneThisWeek(m.uid)?m.st.streak:Math.max(0,m.st.streak-1))):0;
- return`<div class="squad"><div class="sqhd"><b class="wide">${esc(sq.name)}</b><div class="sqcode" title="Squad code"><b>${esc(sq.id)}</b></div></div>
+ return`<div class="squad"><div class="sqhd"><b class="wide">This week</b><div class="sqcode" title="House code"><b>${esc(sq.id)}</b></div></div>
   <div class="bar"><i style="width:${n?doneN/n*100:0}%"></i></div><small style="color:#DCD3D4">${doneN} of ${n} finished Week ${CAP.activeWeek||S.week}: ${esc(firstForWeek(CAP.activeWeek||S.week)||PINS[0].name)}</small>
-  <div class="sqstats"><span><b>${streak} ${streak===1?'week':'weeks'}</b>Squad streak</span><span><b>${fmt(CAP.verifiedBalance??0)}</b>House pot</span><span><b>${n} of 10</b>Housemates</span></div></div>
+  <div class="sqstats"><span><b>${(()=>{const nx=REWARDS.find(r=>r.id!=='prize-entry'&&r.cost>(CAP.verifiedBalance??0));return nx?fmt(nx.cost-(CAP.verifiedBalance??0)):'All'})()}</b>${(()=>{const nx=REWARDS.find(r=>r.id!=='prize-entry'&&r.cost>(CAP.verifiedBalance??0));return nx?'pts to '+esc(nx.short):'rewards unlocked'})()}</span><span><b>${fmt(CAP.verifiedBalance??0)}</b>House pot</span><span><b>${n} of 10</b>Housemates</span></div></div>
  <div class="card">${ms.map(m=>{const me=m.uid===CAP.me,nm=me?'You':nameOf(m),ok=doneThisWeek(m.uid);return`<div class="rw"><span class="av${ok?' done':''}">${esc(initials(me?(NAMES[CAP.me]||'You'):nm))}</span><div><b>${esc(nm)}</b><small class="${ok?'ok':''}">${ok?'Week '+(CAP.activeWeek||S.week)+' done':'Not done this week'}</small></div><span class="sp"></span>${!me&&!ok&&m.nudge!==false?`<button class="btn sm ghost" data-nudge="${esc(m.uid)}">Nudge</button>`:`<span class="cost">${m.hidePts&&!me?'Points hidden':esc(fmt(CAP.pool?.contributions?.[m.uid]??0))+' pts in'}</span>`}</div>`}).join('')}</div>
  <div class="row" style="gap:10px"><button class="btn ghost" id="sqCopy">Invite housemates</button><button class="btn ghost" id="sqLeave">Leave house</button></div>`}
 function wireSquad(pg){
@@ -1630,7 +1632,8 @@ async function startStreetMap() {
   const host = $('#realMap'), status = host.querySelector('.map-status');
   try {
     if (!window.L) await loadScript('https://cdn.jsdelivr.net/npm/leaflet@1.9.4/dist/leaflet.js');
-    const map = L.map(host, { zoomControl: false }).setView([43.7315, -79.7624], 13);
+    const map = L.map(host, { zoomControl: false, scrollWheelZoom: false }).setView([43.7315, -79.7624], 13);
+    CAP.map = map;
     const layer = L.tileLayer(window.CCE_MAP_TILES || 'https://tile.openstreetmap.org/{z}/{x}/{y}.png', {
       maxZoom: 19,
       attribution: window.CCE_MAP_ATTRIBUTION || '&copy; <a href="https://www.openstreetmap.org/copyright">OpenStreetMap</a> contributors'

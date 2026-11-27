@@ -9,6 +9,8 @@
 <link rel="apple-touch-icon" href="icons/apple-touch-icon.png">
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-title" content="Coca-Cola Experiences">
+<link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Figtree:wght@500;600;700;800;900&display=swap">
 <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/leaflet@1.9.4/dist/leaflet.css">
 <style>
 /* VOICE: a shipped Coca-Cola consumer app. Confident, warm, fizzy, never cute.
@@ -372,46 +374,139 @@ button.stamp.done,button.stamp.now{color:var(--ink)}
 .stamp small{display:block;margin-top:3px;font-size:10px;font-weight:600;color:var(--red)}
 .stamp.done small{color:var(--mute)}
 .fx-bit{position:absolute;z-index:40;border-radius:2px;pointer-events:none}
-/* House card: the house is the centre of the home screen */
-.house-card{position:absolute;z-index:3;top:calc(120px + env(safe-area-inset-top));left:max(12px,calc((100% - 560px)/2));right:max(68px,calc((100% - 560px)/2));display:block;text-align:left;color:var(--ink);background:var(--cell);border-radius:16px;padding:12px 14px 12px;box-shadow:0 6px 20px rgba(0,0,0,.14);cursor:pointer}
-.house-card:focus-visible{outline:3px solid var(--red);outline-offset:2px}
-.house-card .hc-top{display:flex;align-items:baseline;gap:10px}
-.house-card .hc-name{flex:1;min-width:0;font:800 20px/1.1 var(--disp);overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
-.house-card .hc-faces{display:flex;margin:10px 0 8px;padding-left:4px}
-.house-card .hc-face{width:32px;height:32px;margin-left:-4px;border-radius:50%;display:grid;place-items:center;font-size:12px;font-weight:700;background:var(--fill);color:var(--sec);border:2px solid var(--cell);position:relative}
-.house-card .hc-face.done{background:var(--red);color:#fff}
-.house-card .hc-face.done::after{content:"";position:absolute;right:-3px;bottom:-3px;width:13px;height:13px;border-radius:50%;background:#fff url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24'%3E%3Cpath d='M5 12l5 5 9-10' fill='none' stroke='%23E3001B' stroke-width='4' stroke-linecap='round' stroke-linejoin='round'/%3E%3C/svg%3E") center/9px no-repeat;box-shadow:0 1px 2px rgba(0,0,0,.25)}
-.house-card .hc-face.add{background:transparent;color:var(--red);border:2px dashed currentColor;margin-left:4px}
-.house-card .hc-line{display:block;font-size:14px;color:var(--sec);line-height:1.35;text-wrap:pretty}
-.house-card .hc-line b{color:var(--ink);font-weight:600}
-.house-card.empty{background:var(--red);color:#fff}
-.house-card.empty .hc-line{color:rgba(255,255,255,.9)}
-.house-card.empty .hc-line b{color:#fff}
 .lb .rw.me{background:color-mix(in srgb,var(--red) 8%,transparent);border-radius:10px}
 .av.done{background:var(--red);color:#fff}
+/* ==========================================================================
+   Coca-Cola warm app layer (direction contract: .impeccable/surfaces/src-body-html.md)
+   Coke red owns the shell and every celebration; warm white cards carry one idea each.
+   Loaded after styles.css by scripts/build.mjs.
+   ========================================================================== */
+:root{--red:#F40009;--red-d:#B8000A;--red-dd:#8E0008;--ink:#1C1617;--sec:#6E6264;--ter:#A99C9E;--mute:#8A7E80;
+  --bg:#F7F1F0;--cell:#FFFFFF;--sep:rgba(28,22,23,.09);--fill:rgba(28,22,23,.06);--blush:#FDE8E7;
+  --f:"TCCC Unity Text","Figtree",system-ui,-apple-system,"Segoe UI",Roboto,sans-serif;
+  --disp:"TCCC Unity Headline","Figtree",system-ui,sans-serif;
+  --r-card:22px;--shadow:0 1px 2px rgba(28,22,23,.05),0 6px 18px rgba(28,22,23,.06);--spring:cubic-bezier(.2,.9,.25,1)}
+body{background:var(--bg);color:var(--ink);font-family:var(--f)}
+::selection{background:var(--red);color:#fff}
+:focus-visible{outline:3px solid var(--red);outline-offset:2px}
+.page{background:var(--bg)}
+
+/* Home: a scrolling page of cards under the red header */
+.home-page{padding:0 0 calc(32px + env(safe-area-inset-bottom))}
+.home-page .home{position:relative;z-index:0;inset:auto;margin:0;padding:calc(18px + env(safe-area-inset-top)) 20px 46px;border-radius:0 0 30px 30px;box-shadow:none}
+.home-page .home>*{max-width:528px;margin-inline:auto}
+.brand{display:flex;align-items:center;gap:10px}
+.brand-logo{height:30px;width:auto}
+.brand b{font:800 clamp(22px,6.4vw,30px)/1.05 var(--disp);letter-spacing:-.015em}
+.home .hrow{margin-top:10px}
+.home .where{font-weight:600}
+.home-body{display:grid;gap:12px;padding:0 16px;margin:-30px auto 0;position:relative;z-index:1;max-width:560px}
+
+/* The house card: the hero of the app */
+.house-card{position:relative;overflow:hidden;display:block;width:100%;text-align:left;color:#fff;background:linear-gradient(165deg,#E4000A 0%,var(--red-d) 100%);border-radius:var(--r-card);padding:18px 18px 16px;box-shadow:0 12px 26px rgba(184,0,10,.28),inset 0 1px 0 rgba(255,255,255,.18);cursor:pointer}
+.house-card .hc-top{display:flex;align-items:baseline;gap:10px}
+.house-card .hc-name{flex:1;min-width:0;font:800 25px/1.08 var(--disp);letter-spacing:-.015em;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.house-card .hc-faces{display:flex;flex-wrap:wrap;gap:6px;margin:14px 0 12px}
+.house-card .hc-face{width:38px;height:38px;border-radius:50%;display:grid;place-items:center;font-size:13px;font-weight:800;color:#fff;background:rgba(255,255,255,.14);box-shadow:inset 0 0 0 2px rgba(255,255,255,.4);position:relative}
+.house-card .hc-face.done{background:#fff;color:var(--red);box-shadow:0 0 0 3px rgba(255,255,255,.25)}
+.house-card .hc-face.done::after{content:"";position:absolute;right:-3px;bottom:-3px;width:15px;height:15px;border-radius:50%;background:var(--ink) url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24'%3E%3Cpath d='M5 12l5 5 9-10' fill='none' stroke='white' stroke-width='4' stroke-linecap='round' stroke-linejoin='round'/%3E%3C/svg%3E") center/9px no-repeat}
+.house-card .hc-face.add{background:transparent;box-shadow:inset 0 0 0 2px rgba(255,255,255,.55);color:#fff;font-size:18px}
+.house-card .hc-line{display:block;font-size:15px;line-height:1.4;color:rgba(255,255,255,.92);text-wrap:pretty}
+.house-card .hc-line b{color:#fff;font-weight:700}
+.house-card.empty{background:var(--cell);color:var(--ink);box-shadow:var(--shadow),inset 0 0 0 2px var(--blush)}
+.house-card.empty .hc-name{color:var(--red)}
+.house-card.empty .hc-line{color:var(--sec)}
+.house-card.empty .hc-line b{color:var(--ink)}
+.house-card.empty::after{content:"Set up my house";display:block;margin-top:14px;text-align:center;background:var(--red);color:#fff;border-radius:999px;padding:13px;font-weight:800;font-size:16px}
+.fizz{position:absolute;bottom:-12px;border-radius:50%;background:rgba(255,255,255,.55);pointer-events:none}
+
+/* This week's First */
+.home-page .week{position:static;display:block;width:100%;text-align:left;background:var(--cell);border-radius:var(--r-card);padding:18px;box-shadow:var(--shadow);color:var(--ink)}
+.home-page .week .wk-k{display:block;font-size:13px;font-weight:700;color:var(--red);letter-spacing:.01em}
+.home-page .week .pts{color:var(--red)}
+.home-page .week b.t{display:block;font:800 26px/1.08 var(--disp);letter-spacing:-.015em;margin:4px 0 2px}
+.home-page .week small{display:block;font-size:14px;color:var(--sec)}
+.wk-go{display:flex;align-items:center;justify-content:center;margin-top:14px;min-height:50px;border-radius:999px;background:var(--red);color:#fff;font-weight:800;font-size:17px;box-shadow:0 6px 14px rgba(244,0,9,.25)}
+
+/* Open a Coke */
+.home-page .home-opening{position:static;display:flex;align-items:center;gap:14px;width:100%;min-height:76px;padding:14px 16px 14px 18px;border-radius:var(--r-card);background:var(--cell);color:var(--ink);text-align:left;box-shadow:var(--shadow)}
+.home-page .home-opening>span{flex:1}
+.home-page .home-opening strong{display:block;font:800 19px/1.15 var(--disp)}
+.home-page .home-opening small{display:block;font-size:14px;color:var(--sec);margin-top:2px}
+.home-page .home-opening b{flex:none;display:grid;place-items:center;width:52px;height:52px;border-radius:50%;background:var(--red);color:#fff;font:800 16px var(--disp);box-shadow:inset 0 0 0 3px #fff,0 0 0 2px var(--red)}
+
+/* Around you: the map, demoted to a card */
+.map-card{background:var(--cell);border-radius:var(--r-card);box-shadow:var(--shadow);overflow:hidden;position:relative}
+.map-head{display:flex;align-items:center;justify-content:space-between;padding:12px 12px 10px 18px}
+.map-head>b{font:800 19px var(--disp)}
+.map-card .tools{position:static;display:flex;flex-direction:row;gap:8px}
+.map-card .round{width:40px;height:40px;background:var(--bg);box-shadow:none;-webkit-backdrop-filter:none;backdrop-filter:none;color:var(--ink)}
+.map-card .round.on{background:var(--red);color:#fff}
+.map-card #realMap{position:relative;inset:auto;height:230px;z-index:0}
+.map-card .legend{position:absolute;left:12px;top:auto;bottom:12px;background:rgba(255,255,255,.95);-webkit-backdrop-filter:none;backdrop-filter:none;box-shadow:var(--shadow);z-index:500}
+
+/* Shared components */
+.card{border-radius:var(--r-card);padding:14px 18px;box-shadow:var(--shadow)}
+.btn{border-radius:999px;font-weight:800;min-height:50px}
+.btn.ghost{background:var(--blush);color:var(--red)}
+.btn.sm{border-radius:999px;min-height:36px;font-weight:700}
+.btn[disabled],.btn.sm[disabled]{background:var(--fill);color:var(--ter)}
+.card .btn.sm:not(.ghost):not([disabled]){background:var(--red);color:#fff}
+.ph{border-radius:0 0 30px 30px;padding-bottom:24px}
+.ph h2{font-family:var(--disp);letter-spacing:-.02em}
+.ph .btn:not(.ghost){background:#fff;color:var(--red);margin-top:16px;box-shadow:0 6px 14px rgba(120,0,6,.25)}
+button.stamp{font-size:12px;line-height:1.25;font-weight:600}
+button.stamp b{font-size:19px}
+.ph .seg{background:rgba(0,0,0,.18);border-radius:999px;padding:3px}
+.ph .seg button{border-radius:999px;font-weight:700}
+.prize{border-radius:var(--r-card);background:linear-gradient(165deg,#E4000A,var(--red-d));box-shadow:0 12px 26px rgba(184,0,10,.25)}
+.toggle[aria-checked=true]{background:var(--red)}
+.av{background:var(--blush);color:var(--red);font-weight:800}
+.av.done{background:var(--red);color:#fff}
+.stamp b{background:var(--cell);box-shadow:inset 0 0 0 2px var(--sep)}
+.stamp.done b{background:var(--red);color:#fff;box-shadow:inset 0 0 0 3px rgba(255,255,255,.55)}
+.stamp.now b{background:var(--cell);color:var(--red);box-shadow:inset 0 0 0 3px var(--red)}
+.sheet{border-radius:28px 28px 0 0}
+.tag{font-weight:800;letter-spacing:.01em}
+.lb .rw.me{background:var(--blush)}
+
+/* Bottom tab bar: the active tab is a red pill */
+nav{background:rgba(255,255,255,.96);border-top:1px solid var(--sep)}
+nav button{color:var(--mute);font-weight:700}
+nav button svg{padding:3px 16px;border-radius:999px;box-sizing:content-box;transition:background .25s var(--spring)}
+nav button[aria-current=page]{color:var(--red)}
+nav button[aria-current=page] svg{background:var(--blush)}
 </style>
 <script src="firebase-config.js"></script>
 <script src="vendor/motion-11.18.2.js"></script>
 </head>
 <body>
 <div class="screen" id="scr">
-    <div id="realMap" aria-label="Street map of Brampton"><p class="map-status" role="status">Loading Brampton map…</p></div><canvas id="map" hidden aria-label="Map of nearby Experiences, Coke Spots and hot spots"></canvas>
-    <header class="home">
-      <div class="brand"><b>Coca-Cola Experiences</b></div>
-      <div class="hrow"><span class="where" id="homeWhere">Brampton</span><span class="sp"></span>
-      <div class="pill pts" title="Your points"><span class="coin"></span><b id="pts">0</b><span>pts</span></div>
-      <div class="pill" title="Weeks in a row" aria-label="Streak in weeks"><svg viewBox="0 0 24 24" fill="#FF9500"><path d="M12 2c1 4 6 6 6 12a6 6 0 0 1-12 0c0-3 2-5 3-6 0 2 1 3 2 3 0-3-1-6 1-9z"/></svg><b id="streak">4</b><span style="color:var(--sec);font-weight:500">wks</span></div>
+    <canvas id="map" hidden aria-hidden="true"></canvas>
+    <section class="page home-page show" id="pg-map" aria-label="Home">
+      <header class="home">
+        <div class="brand"><img class="brand-logo" src="brand/coca-cola-logo.png" alt="Coca-Cola" onerror="this.remove()"><b>Coca-Cola Experiences</b></div>
+        <div class="hrow"><span class="where" id="homeWhere">Brampton</span><span class="sp"></span>
+          <div class="pill pts" title="House pot"><span class="coin"></span><b id="pts">0</b><span>pts</span></div>
+          <div class="pill" title="Weeks in a row" aria-label="Streak in weeks"><svg viewBox="0 0 24 24" fill="#FFC23D" aria-hidden="true"><path d="M12 2c1 4 6 6 6 12a6 6 0 0 1-12 0c0-3 2-5 3-6 0 2 1 3 2 3 0-3-1-6 1-9z"/></svg><b id="streak">0</b><span>wks</span></div>
+        </div>
+      </header>
+      <div class="home-body">
+        <button class="house-card" id="houseCard" aria-label="Your house" hidden></button>
+        <button class="week" id="weekCard" aria-label="This week’s First"><span class="wk-k"><span class="pts">+100 pts</span> · ends Sunday</span><b class="t">This week’s First</b><small data-week-description>Brampton</small><span class="wk-go">Take my selfie</span></button>
+        <button class="home-opening" id="homeOpening"><span><strong>Open a Coke</strong><small>Film the seal popping, live</small></span><b>+10</b></button>
+        <div class="map-card">
+          <div class="map-head"><b>Around you</b><div class="tools">
+            <button class="round" id="evBtn" aria-label="Events near you"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><rect x="3" y="5" width="18" height="16" rx="3"/><path d="M3 10h18M8 3v4M16 3v4"/><circle cx="12" cy="15.5" r="1.6" fill="currentColor"/></svg></button>
+            <button class="round" id="heatBtn" aria-pressed="false" aria-label="Show hot spots"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><circle cx="12" cy="12" r="3"/><circle cx="12" cy="12" r="7" opacity=".6"/><circle cx="12" cy="12" r="10.5" opacity=".3"/></svg></button>
+            <button class="round" id="meBtn" aria-label="Centre on me"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><path d="M12 2v4M12 18v4M2 12h4M18 12h4"/><circle cx="12" cy="12" r="5"/></svg></button>
+          </div></div>
+          <div id="realMap" aria-label="Street map of Brampton"><p class="map-status" role="status">Loading the map…</p></div>
+          <div class="legend" id="legend"><b>Hot spots this week</b><i></i><span><small>quiet</small><small>busy</small></span><small>Anonymous, grouped check-ins</small></div>
+        </div>
       </div>
-    </header>
-    <button class="house-card" id="houseCard" aria-label="Your house" hidden></button>
-    <div class="tools">
-      <button class="round" id="evBtn" aria-label="Events near you"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><rect x="3" y="5" width="18" height="16" rx="3"/><path d="M3 10h18M8 3v4M16 3v4"/><circle cx="12" cy="15.5" r="1.6" fill="currentColor"/></svg></button>
-      <button class="round" id="heatBtn" aria-pressed="false" aria-label="Show hot spots"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><circle cx="12" cy="12" r="3"/><circle cx="12" cy="12" r="7" opacity=".6"/><circle cx="12" cy="12" r="10.5" opacity=".3"/></svg></button>
-      <button class="round" id="meBtn" aria-label="Centre on me"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><path d="M12 2v4M12 18v4M2 12h4M18 12h4"/><circle cx="12" cy="12" r="5"/></svg></button>
-    </div>
-    <div class="legend" id="legend"><b>Hot spots this week</b><i></i><span><small>quiet</small><small>busy</small></span><small style="color:var(--mute)">Anonymous, grouped check-ins</small></div>
-    <div class="coach" id="coach">Walk to the gold star to start this week’s First</div>
-    <button class="home-opening" id="homeOpening"><span><strong>Open a Coke</strong><small>Live DrinkNN verification</small></span><b>+10 pts</b></button><button class="week" id="weekCard" aria-label="This week’s First"><span class="body"><b class="t">This week’s First</b><small data-week-description>Brampton</small><small><span class="pts">+100 pts</span>, ends Sunday</small></span><svg class="chev" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3"><path d="M9 5l7 7-7 7"/></svg></button>
+      <div class="coach" id="coach" hidden></div>
+    </section>
 
     <section class="page" id="pg-feed" aria-label="Feed"></section>
     <section class="page" id="pg-passport" aria-label="Passport"></section>
@@ -421,8 +516,8 @@ button.stamp.done,button.stamp.now{color:var(--ink)}
     <section class="page" id="pg-fraud" aria-label="Fraud console"></section>
 
     <nav aria-label="Main">
-      <button data-tab="map" aria-current="page"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><path d="M9 4 3 6v14l6-2 6 2 6-2V4l-6 2-6-2zM9 4v14M15 6v14"/></svg>Map</button>
-      <button data-tab="feed"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><rect x="3" y="3" width="18" height="18" rx="4"/><circle cx="9" cy="9" r="2"/><path d="m21 15-5-5-9 11"/></svg>Feed</button>
+      <button data-tab="map" aria-current="page"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><path d="M3 11.5 12 4l9 7.5V20a1 1 0 0 1-1 1h-5v-6H9v6H4a1 1 0 0 1-1-1z"/></svg>Home</button>
+      <button data-tab="feed"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><circle cx="9" cy="8" r="3.2"/><circle cx="17" cy="9.5" r="2.5"/><path d="M3 20c.6-3.6 3-5.5 6-5.5s5.4 1.9 6 5.5M15 15.2c2.6-.3 4.8 1.2 5.5 4.8"/></svg>House</button>
       <button data-tab="passport"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><rect x="5" y="3" width="14" height="18" rx="2"/><circle cx="12" cy="11" r="3"/><path d="M9 17h6"/></svg>Passport</button>
       <button data-tab="rewards"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><rect x="3" y="8" width="18" height="13" rx="2"/><path d="M12 8v13M3 12h18M12 8c-2-4-6-4-6-1s4 1 6 1c2 0 6 2 6-1s-4-3-6 1z"/></svg>Rewards</button>
       <button data-tab="me"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><circle cx="12" cy="8" r="4"/><path d="M4 21c1-4 4-6 8-6s7 2 8 6"/></svg>Me</button>
@@ -519,7 +614,24 @@ const FX = (() => {
     });
   }, { passive: true });
 
-  return { enter, stagger, page, pop, stamp, count, burst, burstFrom, reduced };
+  // Signature move: points landing in the house pot make the red house card fizz.
+  function fizz(el, count = 16) {
+    if (!el) return;
+    run(() => {
+      for (let i = 0; i < count; i++) {
+        const bubble = document.createElement('i');
+        const size = 4 + Math.random() * 9;
+        bubble.className = 'fizz';
+        Object.assign(bubble.style, { left: (6 + Math.random() * 88) + '%', width: size + 'px', height: size + 'px' });
+        el.appendChild(bubble);
+        const rise = el.clientHeight + 30;
+        M.animate(bubble, { y: [0, -rise], x: [0, (Math.random() - 0.5) * 18], opacity: [0, 0.9, 0] },
+          { duration: 1.1 + Math.random() * 0.8, delay: Math.random() * 0.5, ease: [0.25, 0.6, 0.35, 1] }).then(() => bubble.remove());
+      }
+    });
+  }
+
+  return { enter, stagger, page, pop, stamp, count, burst, burstFrom, fizz, reduced };
 })();
 {
 const $=s=>document.querySelector(s), scr=$('#scr');
@@ -556,7 +668,7 @@ function hud(){
   const week=CAP.fn?CAP.activeWeek:S.week;
   const first=firstForWeek(week);
   let house='';try{house=S.squad&&squadOf(S.squad)?.name||''}catch(e){}
-  $('#homeWhere').textContent=(house||'Brampton')+(week?' · Week '+week:'');
+  $('#homeWhere').textContent=week?(house?'Week '+week+' of 52':'Brampton · Week '+week):'Brampton';
   if(first){
     card.querySelector('.t').textContent=first;
     card.querySelector('[data-week-description]').textContent='Week '+week+' · Brampton';
@@ -1636,10 +1748,11 @@ function watchPool(){
  if(code&&CAP.db)poolUnsub=CAP.db.doc('squadPools/'+code).onSnapshot(d=>{CAP.pool=d.exists?d.data():{earned:0,spent:0,contributions:{}};updateBalance();renderFeed()},()=>{});
  updateBalance()}
 function updateBalance(){
+ const before=CAP.verifiedBalance;
  const pool=S.squad?CAP.pool:null;
  CAP.verifiedBalance=pool?(pool.earned??0)-(pool.spent??0):(CAP.personal??0);
  CAP.prizeEntries=pool?(pool.prizeEntries??0):(CAP.personalEntries??0);
- hud();renderHouseCard();if($('#pg-rewards'))renderCloudRewards()}
+ hud();renderHouseCard();if(before!=null&&CAP.verifiedBalance>before)FX.fizz($('#houseCard'));if($('#pg-rewards'))renderCloudRewards()}
 async function loadCloudAccount(){
   if (!CAP.fn || !CAP.me || !CAP.db) return;
   const user=CAP.me;
@@ -1811,7 +1924,7 @@ async function storyCard(f,caption){
  if(CAP.dl){try{await CAP.dl.save({filename:`week-${S.week}-story.png`,data:blob});toast('Story image saved');return}catch(e){}}
  const url=URL.createObjectURL(blob);sheet(`<span class="tag">Story card</span><h3 id="shT">Your Week ${S.week} story</h3><img src="${url}" alt="Story card" style="width:60%;display:block;margin:10px auto;border-radius:14px"><p class="sub" style="text-align:center">Saving isn’t available in this view. Long-press or right-click the image to save it.</p><button class="btn" id="later">Done</button>`);$('#later').onclick=closeSheet}
 
-const FEED={posts:[],pub:[],sqp:[],cheers:[],comments:[],players:[],mode:'posts',status:'loading'};
+const FEED={posts:[],pub:[],sqp:[],cheers:[],comments:[],players:[],mode:'squad',status:'loading'};
 let sqUnsub=null,sqSubFor='';
 function mergePosts(){FEED.posts=[...FEED.pub,...FEED.sqp].sort((a,b)=>(+b.ts||0)-(+a.ts||0))}
 function subSquadPosts(){const db=CAP.db;if(!db||sqSubFor===(S.squad||''))return;sqSubFor=S.squad||'';if(sqUnsub){try{sqUnsub()}catch(e){}sqUnsub=null}FEED.sqp=[];mergePosts();
@@ -1831,7 +1944,7 @@ const nameOf=o=>o.demoName||NAMES[o.uid]||(o.uid===CAP.me?'You':'Newcomer');
 const initials=n=>n.split(/\s+/).map(w=>w[0]||'').join('').slice(0,2).toUpperCase();
 function renderFeed(){renderHouseCard();
  const pg=$('#pg-feed');if(!pg)return;
- const who0=FEED.who||'all';let h=`<header class="ph"><h2>Feed</h2><p>Newcomers’ Firsts in Brampton this week</p><div class="seg" role="group" aria-label="Feed view"><button data-m="posts" data-who="all" aria-pressed="${FEED.mode==='posts'&&who0==='all'}">Everyone</button><button data-m="posts" data-who="fr" aria-pressed="${FEED.mode==='posts'&&who0==='fr'}">Friends</button><button data-m="squad" aria-pressed="${FEED.mode==='squad'}">House</button><button data-m="lb" aria-pressed="${FEED.mode==='lb'}">Ranks</button></div></header>`;
+ const who0=FEED.who||'all';let h=`<header class="ph"><h2>${FEED.mode==='lb'?'House ranks':FEED.mode==='posts'?'Firsts feed':esc((S.squad&&squadOf(S.squad)?.name)||'Your house')}</h2><p>${FEED.mode==='lb'?'Houses ranked on total points this season':FEED.mode==='posts'?'What houses around you did this week':'Everyone you live with, one points pot'}</p><div class="seg" role="group" aria-label="House view"><button data-m="squad" aria-pressed="${FEED.mode==='squad'}">House</button><button data-m="lb" aria-pressed="${FEED.mode==='lb'}">Ranks</button><button data-m="posts" data-who="all" aria-pressed="${FEED.mode==='posts'&&who0==='all'}">Everyone</button><button data-m="posts" data-who="fr" aria-pressed="${FEED.mode==='posts'&&who0==='fr'}">Friends</button></div></header>`;
  if(FEED.mode==='squad'){pg.innerHTML=h+squadHTML();pg.querySelectorAll('[data-m]').forEach(b=>b.onclick=()=>{FEED.mode=b.dataset.m;if(b.dataset.who)FEED.who=b.dataset.who;renderFeed()});wireSquad(pg);names(SOC.members.map(m=>m.uid));return}
  if(FEED.status==='off')h+=`<div class="empty">The shared Feed needs you signed in on claude.ai. Your own check-ins still work.</div>`;
  else if(FEED.status==='err')h+=`<div class="empty">The Feed can’t be reached right now.</div>`;
@@ -1971,7 +2084,8 @@ function confirmDelete(){
 function tab(t){document.querySelectorAll('nav button').forEach(b=>{if(b.dataset.tab===t)b.setAttribute('aria-current','page');else b.removeAttribute('aria-current')});
  const was=document.querySelector('.page.show')?.id;
  document.querySelectorAll('.page').forEach(p=>p.classList.toggle('show',p.id==='pg-'+t));
- if(was!=='pg-'+t)FX.page($('#pg-'+t));if(t==='fraud'){document.querySelector('nav button[data-tab=me]').setAttribute('aria-current','page')}if(t==='events'){document.querySelector('nav button[data-tab=map]').setAttribute('aria-current','page');renderEvents()}closeSheet()}
+ if(was!=='pg-'+t)FX.page($('#pg-'+t));
+ if(t==='map'&&CAP.map)setTimeout(()=>CAP.map.invalidateSize(),60);if(t==='fraud'){document.querySelector('nav button[data-tab=me]').setAttribute('aria-current','page')}if(t==='events'){document.querySelector('nav button[data-tab=map]').setAttribute('aria-current','page');renderEvents()}closeSheet()}
 document.querySelectorAll('nav button').forEach(b=>b.onclick=()=>tab(b.dataset.tab));
 
 // ---------- onboarding ----------
@@ -2084,7 +2198,7 @@ function startHouseDemo(){
  FEED.status='ok';houseAsked=true;S.squad='ELM42K';MEM.loaded=true;
  CAP.pool={earned:1360,spent:0,prizeEntries:0,contributions:Object.fromEntries(house)};
  setAccountGate(false);updateBalance();hud();renderPages();renderFeed();renderEvents();renderHouseCard();startStreetMap();
- toast('Demo house: sample data, nothing is saved')}
+ }
 async function createSquad(name,busy){
  name=String(name||'').trim().slice(0,32);if(!name)return toast('Give your house a name');
  const r=await squadCall('createSquad',{name},busy);if(!r)return;
@@ -2108,9 +2222,9 @@ function squadHTML(){
   ${SOC.squads.some(s=>s.sample)?`<p class="sample" style="text-align:center">Try the sample squad code DESI26</p>`:''}`}
  const ms=membersOf(sq.id).map(m=>({...m,st:statOf(m.uid)})).sort((a,b)=>doneThisWeek(b.uid)-doneThisWeek(a.uid)||(CAP.pool?.contributions?.[b.uid]??0)-(CAP.pool?.contributions?.[a.uid]??0));
  const n=ms.length,doneN=ms.filter(m=>doneThisWeek(m.uid)).length,streak=n?Math.min(...ms.map(m=>doneThisWeek(m.uid)?m.st.streak:Math.max(0,m.st.streak-1))):0;
- return`<div class="squad"><div class="sqhd"><b class="wide">${esc(sq.name)}</b><div class="sqcode" title="Squad code"><b>${esc(sq.id)}</b></div></div>
+ return`<div class="squad"><div class="sqhd"><b class="wide">This week</b><div class="sqcode" title="House code"><b>${esc(sq.id)}</b></div></div>
   <div class="bar"><i style="width:${n?doneN/n*100:0}%"></i></div><small style="color:#DCD3D4">${doneN} of ${n} finished Week ${CAP.activeWeek||S.week}: ${esc(firstForWeek(CAP.activeWeek||S.week)||PINS[0].name)}</small>
-  <div class="sqstats"><span><b>${streak} ${streak===1?'week':'weeks'}</b>Squad streak</span><span><b>${fmt(CAP.verifiedBalance??0)}</b>House pot</span><span><b>${n} of 10</b>Housemates</span></div></div>
+  <div class="sqstats"><span><b>${(()=>{const nx=REWARDS.find(r=>r.id!=='prize-entry'&&r.cost>(CAP.verifiedBalance??0));return nx?fmt(nx.cost-(CAP.verifiedBalance??0)):'All'})()}</b>${(()=>{const nx=REWARDS.find(r=>r.id!=='prize-entry'&&r.cost>(CAP.verifiedBalance??0));return nx?'pts to '+esc(nx.short):'rewards unlocked'})()}</span><span><b>${fmt(CAP.verifiedBalance??0)}</b>House pot</span><span><b>${n} of 10</b>Housemates</span></div></div>
  <div class="card">${ms.map(m=>{const me=m.uid===CAP.me,nm=me?'You':nameOf(m),ok=doneThisWeek(m.uid);return`<div class="rw"><span class="av${ok?' done':''}">${esc(initials(me?(NAMES[CAP.me]||'You'):nm))}</span><div><b>${esc(nm)}</b><small class="${ok?'ok':''}">${ok?'Week '+(CAP.activeWeek||S.week)+' done':'Not done this week'}</small></div><span class="sp"></span>${!me&&!ok&&m.nudge!==false?`<button class="btn sm ghost" data-nudge="${esc(m.uid)}">Nudge</button>`:`<span class="cost">${m.hidePts&&!me?'Points hidden':esc(fmt(CAP.pool?.contributions?.[m.uid]??0))+' pts in'}</span>`}</div>`}).join('')}</div>
  <div class="row" style="gap:10px"><button class="btn ghost" id="sqCopy">Invite housemates</button><button class="btn ghost" id="sqLeave">Leave house</button></div>`}
 function wireSquad(pg){
@@ -2379,7 +2493,8 @@ async function startStreetMap() {
   const host = $('#realMap'), status = host.querySelector('.map-status');
   try {
     if (!window.L) await loadScript('https://cdn.jsdelivr.net/npm/leaflet@1.9.4/dist/leaflet.js');
-    const map = L.map(host, { zoomControl: false }).setView([43.7315, -79.7624], 13);
+    const map = L.map(host, { zoomControl: false, scrollWheelZoom: false }).setView([43.7315, -79.7624], 13);
+    CAP.map = map;
     const layer = L.tileLayer(window.CCE_MAP_TILES || 'https://tile.openstreetmap.org/{z}/{x}/{y}.png', {
       maxZoom: 19,
       attribution: window.CCE_MAP_ATTRIBUTION || '&copy; <a href="https://www.openstreetmap.org/copyright">OpenStreetMap</a> contributors'

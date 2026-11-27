@@ -33,7 +33,7 @@ function hud(){
   const week=CAP.fn?CAP.activeWeek:S.week;
   const first=firstForWeek(week);
   let house='';try{house=S.squad&&squadOf(S.squad)?.name||''}catch(e){}
-  $('#homeWhere').textContent=(house||'Brampton')+(week?' · Week '+week:'');
+  $('#homeWhere').textContent=week?(house?'Week '+week+' of 52':'Brampton · Week '+week):'Brampton';
   if(first){
     card.querySelector('.t').textContent=first;
     card.querySelector('[data-week-description]').textContent='Week '+week+' · Brampton';

@@ -75,5 +75,22 @@ const FX = (() => {
     });
   }, { passive: true });
 
-  return { enter, stagger, page, pop, stamp, count, burst, burstFrom, reduced };
+  // Signature move: points landing in the house pot make the red house card fizz.
+  function fizz(el, count = 16) {
+    if (!el) return;
+    run(() => {
+      for (let i = 0; i < count; i++) {
+        const bubble = document.createElement('i');
+        const size = 4 + Math.random() * 9;
+        bubble.className = 'fizz';
+        Object.assign(bubble.style, { left: (6 + Math.random() * 88) + '%', width: size + 'px', height: size + 'px' });
+        el.appendChild(bubble);
+        const rise = el.clientHeight + 30;
+        M.animate(bubble, { y: [0, -rise], x: [0, (Math.random() - 0.5) * 18], opacity: [0, 0.9, 0] },
+          { duration: 1.1 + Math.random() * 0.8, delay: Math.random() * 0.5, ease: [0.25, 0.6, 0.35, 1] }).then(() => bubble.remove());
+      }
+    });
+  }
+
+  return { enter, stagger, page, pop, stamp, count, burst, burstFrom, fizz, reduced };
 })();
