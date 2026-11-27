@@ -891,7 +891,7 @@ function updateBalance(){
  const pool=S.squad?CAP.pool:null;
  CAP.verifiedBalance=pool?(pool.earned??0)-(pool.spent??0):(CAP.personal??0);
  CAP.prizeEntries=pool?(pool.prizeEntries??0):(CAP.personalEntries??0);
- hud();renderHouseCard();if(before!=null&&CAP.verifiedBalance>before)FX.fizz($('#houseCard'));if($('#pg-rewards'))renderCloudRewards()}
+ renderHouseCard();hud();if(before!=null&&CAP.verifiedBalance>before)FX.fizz($('#houseCard'));if($('#pg-rewards'))renderCloudRewards()}
 async function loadCloudAccount(){
   if (!CAP.fn || !CAP.me || !CAP.db) return;
   const user=CAP.me;
@@ -1124,7 +1124,7 @@ function renderPages(){
  const prog=S.pts%400;
  const CAT=[['Free Coca-Cola, any 500 mL','At any Coke Spot partner',400],['Movie night for two','Cinema partner, drinks included',1500],['Cricket watch party, front row','Includes a combo meal',2500],['Pro hockey game, 2 tickets','Partner-funded',4000]];
  $('#pg-rewards').innerHTML=`<header class="ph"><h2>${fmt(S.pts)} pts</h2><p>${400-prog} pts to your next free Coca-Cola. Spend points like cash.</p></header>
- <div class="prize"><h3>A trip home to India</h3><span class="when">Grand prize, drawn at Week 52</span><p>Return flights and spending money. Each 1,000 pts buys one entry.</p><div class="row" style="margin-top:14px"><b>${S.entries} ${S.entries===1?'entry':'entries'}</b><span class="sp"></span><button class="btn sm" id="enter" ${S.pts<1000?'disabled':''}>Enter for 1,000 pts</button></div><small class="fine">No purchase necessary: free entry by mail. Skill-testing question required. Open to residents of Canada 18+.</small></div>
+ <div class="prize"><h3>A trip home</h3><span class="when">Grand prize, drawn at Week 52</span><p>Return flights and spending money (prize details to be confirmed with Coca-Cola). Each 1,500 pts buys one entry.</p><div class="row" style="margin-top:14px"><b>${S.entries} ${S.entries===1?'entry':'entries'}</b><span class="sp"></span><button class="btn sm" id="enter" ${S.pts<1000?'disabled':''}>Enter for 1,000 pts</button></div><small class="fine">No purchase necessary: free entry by mail. Skill-testing question required. Open to residents of Canada 18+.</small></div>
  <div class="card">${CAT.map((c,i)=>`<div class="rw"><div><b>${c[0]}</b><small>${c[1]}</small></div><button class="btn sm" data-r="${i}" ${S.pts<c[2]?'disabled':''}>${fmt(c[2])}</button></div>`).join('')}</div>
  <div class="card"><b>How to earn</b>${[['Weekly Experience','+100'],['Extra Coca-Cola purchase (max 5 a week)','+20'],['Event hub check-in','+50'],['Bring a newcomer friend','+50'],['4-week streak','+100']].map(r=>`<div class="rw"><span>${r[0]}</span><span class="cost">${r[1]}</span></div>`).join('')}</div>`;
  const en=$('#enter');if(en)en.onclick=()=>{S.pts-=1000;S.entries++;save();hud();renderPages();toast('Entered! Good luck at Week 52')};
@@ -1133,11 +1133,15 @@ function renderPages(){
  renderPagesRest()}
 function houseContribHTML(){const c=CAP.pool?.contributions||{},rows=Object.entries(c).filter(([,v])=>v>0).sort((a,b)=>b[1]-a[1]);if(!rows.length)return '<div class="card"><b>Who put in what</b><p style="margin:4px 0;color:var(--mute)">Nothing yet. Every verified First and Coke from anyone in the house lands here.</p></div>';const top=rows[0][1];return '<div class="card"><b>Who put in what</b>'+rows.map(([uid,v])=>{const nm=uid===CAP.me?'You':nameOf({uid});return '<div class="rw"><span class="av">'+esc(initials(uid===CAP.me?(NAMES[CAP.me]||'You'):nm))+'</span><div style="flex:1"><b>'+esc(nm)+'</b><div class="bar" style="margin:4px 0 0"><i style="width:'+Math.max(4,v/top*100)+'%"></i></div></div><span class="cost">'+esc(fmt(v))+'</span></div>'}).join('')+'</div>'}
 function renderCloudRewards(){
- const bal=CAP.verifiedBalance??0,next=REWARDS.find(r=>r.cost>bal);
- $('#pg-rewards').innerHTML=`<header class="ph"><h2><span id="verifiedBalance">${fmt(bal)}</span> pts</h2><p>${S.squad?'House pot: '+esc(squadOf(S.squad)?.name||'your house')+'. ':''}${next?fmt(next.cost-bal)+' pts to '+esc(next.short)+'. ':''}${S.squad?'Anyone in the house can spend it.':'Spend points like cash.'}</p></header>${S.squad?houseContribHTML():'<div class="card"><b>Pool points with your house</b><p style="margin:4px 0 10px;color:var(--mute)">Join or start your house to put everyone’s points in one pot.</p><button class="btn" id="rwHouse">Set up my house</button></div>'}
- <div class="prize"><h3>A trip home to India</h3><span class="when">Grand prize, drawn at Week 52</span><p>Return flights and spending money. Each 1,500 pts buys one entry.</p><div class="row" style="margin-top:14px"><b>${CAP.prizeEntries??0} ${(CAP.prizeEntries??0)===1?'entry':'entries'}</b><span class="sp"></span><button class="btn sm" data-redeem="prize-entry" ${bal<1500?'disabled':''}>Enter for 1,500 pts</button></div><small class="fine">No purchase necessary: free entry by mail. Skill-testing question required. Open to residents of Canada 18+.</small></div>
- <div class="card">${REWARDS.filter(r=>r.id!=='prize-entry').map(r=>`<div class="rw"><div><b>${esc(r.name)}</b><small>${esc(r.where)}</small></div><button class="btn sm" data-redeem="${r.id}" ${bal<r.cost?'disabled':''}>${fmt(r.cost)}</button></div>`).join('')}</div>
- <div class="card"><b>How to earn</b>${[['Open a Coke with DrinkNN','+10 per drink'],['Weekly First selfie','+50 to +200'],['Do it in its own week','2×'],['Weekly streak','+10% a week, up to +50%'],['Same First as your squad','×1.25, or ×1.5 with 2+ squadmates'],['Staffed event check-in','+50']].map(r=>`<div class="rw"><span>${r[0]}</span><span class="cost">${r[1]}</span></div>`).join('')}</div>
+ const bal=CAP.verifiedBalance??0,items=REWARDS.filter(r=>r.id!=='prize-entry'),now=items.filter(r=>r.cost<=bal),later=items.filter(r=>r.cost>bal);
+ const house=S.squad?esc(squadOf(S.squad)?.name||'your house'):'';
+ const row=(r,can)=>`<div class="rw"><div style="flex:1"><b>${esc(r.name)}</b><small>${can?esc(r.where):fmt(r.cost-bal)+' pts to go'}</small></div><button class="btn sm" data-redeem="${r.id}" ${can?'':'disabled'}>${can?'Get it · ':''}${fmt(r.cost)}</button></div>`;
+ $('#pg-rewards').innerHTML=`<header class="ph"><h2>Spend the pot</h2><p>${S.squad?`<span id="verifiedBalance">${fmt(bal)}</span> pts in ${house}’s pot. Anyone in the house can spend it.`:`<span id="verifiedBalance">${fmt(bal)}</span> pts. Join your house to pool them.`}</p></header>
+ <div class="card rw-lead"><b>${now.length?(S.squad?'Your house can get now':'You can get now'):'Nothing unlocked yet'}</b>${now.length?now.map(r=>row(r,true)).join(''):`<p style="margin:0;color:var(--sec)">${later.length?fmt(later[0].cost-bal)+' pts to '+esc(later[0].short)+'. Every First and every Coke counts.':''}</p>`}</div>
+ ${later.length?`<div class="card"><b>Coming up</b>${later.map(r=>row(r,false)).join('')}</div>`:''}
+ ${S.squad?houseContribHTML():'<div class="card"><b>Pool points with your house</b><p style="margin:4px 0 10px;color:var(--sec)">Join or start your house to put everyone’s points in one pot.</p><button class="btn" id="rwHouse">Set up my house</button></div>'}
+ <div class="prize"><h3>A trip home</h3><span class="when">Grand prize, drawn at Week 52</span><p>Return flights and spending money (prize details to be confirmed with Coca-Cola). Each 1,500 pts buys one entry.</p><div class="row" style="margin-top:14px"><b>${CAP.prizeEntries??0} ${(CAP.prizeEntries??0)===1?'entry':'entries'}</b><span class="sp"></span><button class="btn sm" data-redeem="prize-entry" ${bal<1500?'disabled':''}>Enter for 1,500 pts</button></div><small class="fine">No purchase necessary: free entry by mail. Skill-testing question required. Open to residents of Canada 18+.</small></div>
+ <div class="card"><b>How to earn</b>${[['Open a Coke with DrinkNN','+10 per drink'],['Weekly First selfie','+50 to +200'],['Do it in its own week','2×'],['Weekly streak','+10% a week, up to +50%'],['Same First as a housemate','×1.25, or ×1.5 with 2+ housemates'],['Staffed event check-in','+50']].map(r=>`<div class="rw"><span>${r[0]}</span><span class="cost">${r[1]}</span></div>`).join('')}</div>
  ${CAP.redemptions?.length?`<div class="card"><b>Your rewards</b>${CAP.redemptions.map(r=>`<div class="rw"><span>${esc(r.name)}<br><small>${r.code?'Code '+esc(r.code):'Entered in the draw'}</small></span>${r.code?`<button class="btn sm ghost" data-code="${esc(r.id)}">Show</button>`:''}</div>`).join('')}</div>`:''}`;
  document.querySelectorAll('[data-redeem]').forEach(b=>b.onclick=()=>redeemCloud(b.dataset.redeem,b));const rh=$('#rwHouse');if(rh)rh.onclick=()=>{houseAsked=false;maybeAskForHouse()};
  document.querySelectorAll('[data-code]').forEach(b=>b.onclick=()=>{const r=CAP.redemptions.find(x=>x.id===b.dataset.code);if(r)showRewardCode(r)})}
@@ -1313,7 +1317,7 @@ function renderHouseCard(){
  const status=ms.length<2?'<b>Just you so far.</b> Invite your housemates to fill the pot faster.'
   :`<b>${done.length} of ${ms.length}</b> did ${first?esc(first):'this week’s First'}${next?` · ${fmt(next.cost-pot)} pts to ${esc(next.short)}`:''}`;
  card.className='house-card';card.setAttribute('aria-label',`${sq?.name||'Your house'}: ${fmt(pot)} points in the pot`);
- card.innerHTML=`<span class="hc-top"><b class="hc-name">${esc(sq?.name||'Your house')}</b></span>
+ card.innerHTML=`<span class="hc-top"><b class="hc-name">${esc(sq?.name||'Your house')}</b><span class="hc-pot"><b id="hcPot">${fmt(hud.shown??pot)}</b><small>pts in the pot</small></span></span>
   <span class="hc-faces">${order.slice(0,8).map(m=>{const nm=m.uid===CAP.me?(NAMES[CAP.me]||'You'):nameOf(m);return`<span class="hc-face ${doneThisWeek(m.uid)?'done':''}" title="${esc(nm)}">${esc(initials(nm))}</span>`}).join('')}${ms.length<2?'<span class="hc-face add" aria-hidden="true">+</span>':''}</span>
   <span class="hc-line">${status}</span>`;
  card.onclick=()=>{if(ms.length<2)return inviteHousemates();FEED.mode='squad';tab('feed');renderFeed()}}
@@ -1336,7 +1340,7 @@ function startHouseDemo(){
  FEED.players=[{uid:'demo-priya',wk,pts:510,done:wk-1},{uid:'demo-rohan',wk:wk-1,pts:180,done:wk-3},{uid:'demo-ananya',wk,pts:250,done:wk-2},{uid:'demo-kabir',wk:0,pts:0,done:2}];
  FEED.status='ok';houseAsked=true;S.squad='ELM42K';MEM.loaded=true;
  CAP.pool={earned:1360,spent:0,prizeEntries:0,contributions:Object.fromEntries(house)};
- setAccountGate(false);updateBalance();hud();renderPages();renderFeed();renderEvents();renderHouseCard();startStreetMap();
+ document.body.classList.add('demo');setAccountGate(false);updateBalance();hud();renderPages();renderFeed();renderEvents();renderHouseCard();startStreetMap();
  }
 async function createSquad(name,busy){
  name=String(name||'').trim().slice(0,32);if(!name)return toast('Give your house a name');

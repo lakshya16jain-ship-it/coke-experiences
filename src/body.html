@@ -2,15 +2,14 @@
     <canvas id="map" hidden aria-hidden="true"></canvas>
     <section class="page home-page show" id="pg-map" aria-label="Home">
       <header class="home">
-        <div class="brand"><img class="brand-logo" src="brand/coca-cola-logo.png" alt="Coca-Cola" onerror="this.remove()"><b>Coca-Cola Experiences</b></div>
+        <div class="brand"><img class="brand-logo" src="brand/coca-cola-logo.png" alt="Coca-Cola" onerror="this.outerHTML='&lt;span class=&quot;logo-slot&quot;&gt;Coca-Cola logo&lt;/span&gt;'"><b>Coca-Cola Experiences</b></div>
         <div class="hrow"><span class="where" id="homeWhere">Brampton</span><span class="sp"></span>
-          <div class="pill pts" title="House pot"><span class="coin"></span><b id="pts">0</b><span>pts</span></div>
           <div class="pill" title="Weeks in a row" aria-label="Streak in weeks"><svg viewBox="0 0 24 24" fill="#FFC23D" aria-hidden="true"><path d="M12 2c1 4 6 6 6 12a6 6 0 0 1-12 0c0-3 2-5 3-6 0 2 1 3 2 3 0-3-1-6 1-9z"/></svg><b id="streak">0</b><span>wks</span></div>
         </div>
       </header>
       <div class="home-body">
         <button class="house-card" id="houseCard" aria-label="Your house" hidden></button>
-        <button class="week" id="weekCard" aria-label="This week’s First"><span class="wk-k"><span class="pts">+100 pts</span> · ends Sunday</span><b class="t">This week’s First</b><small data-week-description>Brampton</small><span class="wk-go">Take my selfie</span></button>
+        <button class="week" id="weekCard" aria-label="This week’s First"><b class="t">This week’s First</b><small data-week-description>Brampton</small><span class="wk-go">Take my selfie · <span class="pts">+100</span></span></button>
         <button class="home-opening" id="homeOpening"><span><strong>Open a Coke</strong><small>Film the seal popping, live</small></span><b>+10</b></button>
         <div class="map-card">
           <div class="map-head"><b>Around you</b><div class="tools">

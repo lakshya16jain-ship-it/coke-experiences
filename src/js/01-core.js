@@ -25,8 +25,9 @@ const save=()=>{try{localStorage.setItem('cce2',JSON.stringify(S))}catch(e){}sav
 const toast=m=>{const t=$('#toast');t.textContent=m;t.classList.add('show');clearTimeout(toast.t);toast.t=setTimeout(()=>t.classList.remove('show'),2400)};
 const fmt=n=>Number(n).toLocaleString('en-CA');
 function hud(){
-  const ptsEl=$('#pts'),nextPts=CAP.fn?(CAP.verifiedBalance??0):S.pts;
-  if(hud.shown===undefined)ptsEl.textContent=fmt(nextPts);else if(hud.shown!==nextPts)FX.count(ptsEl,hud.shown,nextPts,fmt);
+  // The pot lives in the house card; count it up there so the number and the fizz land together.
+  const ptsEl=$('#hcPot'),nextPts=CAP.fn?(CAP.verifiedBalance??0):S.pts;
+  if(ptsEl){if(hud.shown===undefined||hud.shown===nextPts)ptsEl.textContent=fmt(nextPts);else FX.count(ptsEl,hud.shown,nextPts,fmt)}
   hud.shown=nextPts;
   $('#streak').textContent=CAP.fn?(CAP.streak??0):S.streak;
   const card=$('#weekCard');
@@ -36,9 +37,9 @@ function hud(){
   $('#homeWhere').textContent=week?(house?'Week '+week+' of 52':'Brampton · Week '+week):'Brampton';
   if(first){
     card.querySelector('.t').textContent=first;
-    card.querySelector('[data-week-description]').textContent='Week '+week+' · Brampton';
-    card.setAttribute('aria-label','Week '+week+': '+first);
-    const pts=card.querySelector('.pts');if(pts)pts.textContent='+'+pointsForWeek(week)*2+' pts, 2× this week';
+    card.querySelector('[data-week-description]').textContent='Week '+week+' · 2× points this week · ends Sunday';
+    card.setAttribute('aria-label','Week '+week+': '+first+', take a selfie for '+pointsForWeek(week)*2+' points');
+    const pts=card.querySelector('.pts');if(pts)pts.textContent='+'+pointsForWeek(week)*2;
   }
 }
 const abs=p=>new URL(p,location.href).href;
