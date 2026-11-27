@@ -1,0 +1,176 @@
+{
+  "schemaVersion": 2,
+  "generatedAt": "2026-11-27T00:00:00Z",
+  "title": "Design System: Coca-Cola Experiences",
+  "extensions": {
+    "colorMeta": {
+      "coke-red": { "role": "primary", "displayName": "Coke Red", "canonical": "#E30613", "cssVar": "--red", "tonalRamp": ["#3D0004", "#6B0008", "#8E0008", "#B8000A", "#E30613", "#F2565E", "#F9A9AD", "#FDE8E7"] },
+      "coke-red-bright": { "role": "primary", "displayName": "Bright Red", "canonical": "#D9000F", "tonalRamp": ["#3B0003", "#690007", "#94000A", "#BD000D", "#D9000F", "#EE4B55", "#F7A3A8", "#FCE6E7"] },
+      "deep-red": { "role": "primary", "displayName": "Deep Red", "canonical": "#B8000A", "cssVar": "--red-d", "tonalRamp": ["#2E0002", "#520005", "#7A0007", "#9C0009", "#B8000A", "#D9454C", "#EEA0A4", "#FBE5E6"] },
+      "blush": { "role": "secondary", "displayName": "Blush", "canonical": "#FDE8E7", "cssVar": "--blush", "tonalRamp": ["#4A2523", "#7A3F3C", "#A85E5A", "#D08C88", "#EDB9B6", "#F7D5D3", "#FDE8E7", "#FFF6F5"] },
+      "warm-ground": { "role": "neutral", "displayName": "Warm Ground", "canonical": "#F7F1F0", "cssVar": "--bg", "tonalRamp": ["#2A2424", "#4A4241", "#6E6564", "#948B8A", "#BAB2B1", "#DCD5D4", "#F7F1F0", "#FCFAF9"] },
+      "card-white": { "role": "neutral", "displayName": "Card White", "canonical": "#FFFFFF", "cssVar": "--cell", "tonalRamp": ["#262626", "#474747", "#6B6B6B", "#919191", "#B8B8B8", "#DDDDDD", "#F2F2F2", "#FFFFFF"] },
+      "warm-ink": { "role": "neutral", "displayName": "Warm Ink", "canonical": "#1C1617", "cssVar": "--ink", "tonalRamp": ["#1C1617", "#3A3132", "#5A4F50", "#7C7071", "#A09596", "#C4BBBC", "#E4DEDE", "#F6F2F2"] },
+      "ink-secondary": { "role": "neutral", "displayName": "Secondary Ink", "canonical": "#6E6264", "cssVar": "--sec", "tonalRamp": ["#221D1E", "#3B3435", "#554B4D", "#6E6264", "#8E8385", "#B1A8A9", "#D6CFD0", "#F2EEEE"] },
+      "ink-muted": { "role": "neutral", "displayName": "Muted Ink", "canonical": "#7A6E70", "cssVar": "--mute", "tonalRamp": ["#241F20", "#3E3637", "#5A5052", "#7A6E70", "#988D8F", "#B8AFB0", "#D9D2D3", "#F3EFEF"] },
+      "ink-tertiary": { "role": "neutral", "displayName": "Tertiary Ink", "canonical": "#A99C9E", "cssVar": "--ter", "tonalRamp": ["#2A2526", "#463E3F", "#655B5C", "#877B7D", "#A99C9E", "#C5BBBC", "#E0D9DA", "#F5F2F2"] },
+      "hairline": { "role": "neutral", "displayName": "Hairline", "canonical": "rgba(28,22,23,.09)", "cssVar": "--sep" },
+      "quiet-fill": { "role": "neutral", "displayName": "Quiet Fill", "canonical": "rgba(28,22,23,.06)", "cssVar": "--fill" }
+    },
+    "typographyMeta": {
+      "display": { "displayName": "Display", "purpose": "The title in the red header on each top-level screen." },
+      "headline": { "displayName": "Headline", "purpose": "House name on the house card; title of this week's First (25 to 26px)." },
+      "figure": { "displayName": "Figure", "purpose": "The pot total on the house card; counts up when points land." },
+      "title": { "displayName": "Title", "purpose": "Card titles and season headings (20 to 22px)." },
+      "action": { "displayName": "Action", "purpose": "Primary pill labels and short card titles." },
+      "body": { "displayName": "Body", "purpose": "Rows, list items and running text." },
+      "body-secondary": { "displayName": "Body Secondary", "purpose": "Supporting lines under titles, in Secondary Ink; the house card status line in white." },
+      "label": { "displayName": "Label", "purpose": "Stamp captions, pot captions, the demo badge (12 to 13px, 700 to 800)." }
+    },
+    "fontStatus": "TCCC Unity Headline and TCCC Unity Text are team-supplied and not yet in the repository; the shipped build renders in Figtree 500-900.",
+    "masks": [
+      { "name": "cap", "cssVar": "--cap", "purpose": "Flat crimped bottle-cap silhouette (24 crimps, SVG data URI) used as a mask on avatars, house faces and point badges." }
+    ],
+    "gradients": [
+      { "name": "house-red", "value": "linear-gradient(165deg, #D9000F 0%, #B8000A 100%)", "purpose": "House card and prize card fill." }
+    ],
+    "shadows": [
+      { "name": "card-ambient", "cssVar": "--shadow", "value": "0 1px 2px rgba(28,22,23,.05), 0 6px 18px rgba(28,22,23,.06)", "purpose": "Every white card, the map legend, the demo badge." },
+      { "name": "house-lift", "value": "0 12px 26px rgba(184,0,10,.28), inset 0 1px 0 rgba(255,255,255,.18)", "purpose": "The house card; the prize card uses the same lift at .25 without the highlight." },
+      { "name": "red-pill-glow", "value": "0 6px 14px rgba(227,6,19,.25)", "purpose": "Full-width primary pill inside a white card." },
+      { "name": "on-red-pill", "value": "0 6px 14px rgba(120,0,6,.25)", "purpose": "White primary pill sitting on the red header." }
+    ],
+    "focus": [
+      { "name": "focus-ring", "value": "outline: 3px solid #E30613; outline-offset: 2px", "purpose": "Every :focus-visible element." }
+    ],
+    "motion": [
+      { "name": "spring-curve", "cssVar": "--spring", "value": "cubic-bezier(.2,.9,.25,1)", "purpose": "CSS transitions: tab background and colour (.25s), sheet slide (.35s)." },
+      { "name": "spring-enter", "value": "spring stiffness 380, damping 30", "purpose": "Fade and rise 14 to 16px on entry; cards stagger 20 to 35ms; header enters from -10px." },
+      { "name": "spring-press", "value": "scale 0.95 on spring 600/30; release on spring 500/15", "purpose": "Pointer-down feedback on buttons, tabs, stamps and tappable cards." },
+      { "name": "count-up", "value": "0.4s to 1.2s ease-out, then pop to 1.1x over 0.45s", "purpose": "Pot and points totals changing." },
+      { "name": "fizz", "value": "16 bubbles, 4 to 13px, rgba(255,255,255,.55), rise over 1.1 to 1.9s, ease cubic-bezier(.25,.6,.35,1)", "purpose": "Signature move: points landing in the house pot. One per points event." },
+      { "name": "stamp-land", "value": "scale 2.4 to 0.9 to 1, rotate -18deg to 4deg to 0, 0.7s, cubic-bezier(.2,.9,.25,1), 0.25s delay", "purpose": "A new stamp landing on the Passport." },
+      { "name": "confetti", "value": "26 to 34 bits, 1 to 1.5s, cubic-bezier(.1,.8,.3,1)", "purpose": "House started or joined, reward claimed, opening verified." },
+      { "name": "reduced-motion", "value": "prefers-reduced-motion: reduce", "purpose": "Every effect above is skipped and the end state is set instantly." }
+    ],
+    "breakpoints": [
+      { "name": "content-max", "value": "560px" },
+      { "name": "desktop-nav", "value": "700px" }
+    ]
+  },
+  "components": [
+    {
+      "name": "Primary Button",
+      "kind": "button",
+      "refersTo": "button-primary",
+      "description": "Full-width red pill for the one main action in a card; point values ride inside the label.",
+      "html": "<button class=\"ds-btn-primary\">Take my selfie · +100</button>",
+      "css": ".ds-btn-primary { display:flex; align-items:center; justify-content:center; width:100%; min-height:54px; padding:0 20px; border:0; border-radius:999px; background:var(--red,#E30613); color:#fff; font:800 19px/1 \"TCCC Unity Headline\",\"Figtree\",system-ui,sans-serif; box-shadow:0 6px 14px rgba(227,6,19,.25); cursor:pointer; transition:transform .25s cubic-bezier(.2,.9,.25,1), background .25s; } .ds-btn-primary:hover { background:#B8000A; } .ds-btn-primary:active { transform:scale(.95); } .ds-btn-primary:focus-visible { outline:3px solid #E30613; outline-offset:2px; }"
+    },
+    {
+      "name": "On-Red Button",
+      "kind": "button",
+      "refersTo": "button-primary-on-red",
+      "description": "White pill with deep red text, used for the main action inside the red header.",
+      "html": "<div style=\"background:#E30613;padding:20px;border-radius:0 0 30px 30px\"><button class=\"ds-btn-onred\">Submit this week’s First</button></div>",
+      "css": ".ds-btn-onred { display:flex; align-items:center; justify-content:center; width:100%; min-height:50px; padding:0 20px; border:0; border-radius:999px; background:#fff; color:#B8000A; font:800 17px/1 \"TCCC Unity Text\",\"Figtree\",system-ui,sans-serif; box-shadow:0 6px 14px rgba(120,0,6,.25); cursor:pointer; transition:transform .25s cubic-bezier(.2,.9,.25,1); } .ds-btn-onred:active { transform:scale(.95); } .ds-btn-onred:focus-visible { outline:3px solid #fff; outline-offset:2px; }"
+    },
+    {
+      "name": "Ghost Button",
+      "kind": "button",
+      "refersTo": "button-ghost",
+      "description": "Blush pill with deep red text for secondary actions such as Invite housemates or Nudge.",
+      "html": "<button class=\"ds-btn-ghost\">Invite housemates</button>",
+      "css": ".ds-btn-ghost { display:flex; align-items:center; justify-content:center; width:100%; min-height:50px; padding:0 20px; border:0; border-radius:999px; background:#FDE8E7; color:#B8000A; font:800 17px/1 \"TCCC Unity Text\",\"Figtree\",system-ui,sans-serif; cursor:pointer; transition:transform .25s cubic-bezier(.2,.9,.25,1), background .25s; } .ds-btn-ghost:hover { background:#F9D3D1; } .ds-btn-ghost:active { transform:scale(.95); } .ds-btn-ghost:focus-visible { outline:3px solid #E30613; outline-offset:2px; }"
+    },
+    {
+      "name": "Reward Row",
+      "kind": "card",
+      "refersTo": "card",
+      "description": "White card with hairline-divided rows; affordable rewards get a small red pill, locked ones a quiet cost chip.",
+      "html": "<div class=\"ds-card\"><b class=\"ds-card-t\">Your house can get now</b><div class=\"ds-row\"><div><b>Coca-Cola 6-pack</b><small>At participating stores</small></div><button class=\"ds-btn-sm\">Get it · 500</button></div><div class=\"ds-row\"><div><b>Coca-Cola T-shirt</b><small>640 pts to go</small></div><span class=\"ds-chip-locked\">2,000</span></div></div>",
+      "css": ".ds-card { background:#fff; color:#1C1617; border-radius:22px; padding:14px 18px; box-shadow:0 1px 2px rgba(28,22,23,.05),0 6px 18px rgba(28,22,23,.06); font:500 16px/1.4 \"TCCC Unity Text\",\"Figtree\",system-ui,sans-serif; font-feature-settings:\"tnum\" 1; } .ds-card-t { display:block; font:700 20px/1.1 \"TCCC Unity Headline\",\"Figtree\",system-ui,sans-serif; margin:4px 0 6px; } .ds-row { display:flex; align-items:center; gap:12px; padding:11px 0; border-top:1px solid rgba(28,22,23,.09); } .ds-row>div { flex:1; } .ds-row b { display:block; font-weight:500; } .ds-row small { color:#6E6264; font-size:15px; } .ds-btn-sm { flex:none; min-height:40px; padding:0 14px; border:0; border-radius:999px; background:#E30613; color:#fff; font:700 15px \"TCCC Unity Text\",\"Figtree\",system-ui,sans-serif; cursor:pointer; } .ds-btn-sm:active { transform:scale(.95); } .ds-btn-sm:focus-visible { outline:3px solid #E30613; outline-offset:2px; } .ds-chip-locked { flex:none; display:inline-flex; align-items:center; min-height:40px; padding:0 14px; border-radius:999px; background:rgba(28,22,23,.06); color:#6E6264; font-weight:700; }"
+    },
+    {
+      "name": "House Card",
+      "kind": "custom",
+      "refersTo": "house-card",
+      "description": "Signature hero of Home: house name, pot total, bottle-cap faces and one status line on a deep red gradient.",
+      "html": "<button class=\"ds-house\"><span class=\"ds-house-top\"><b class=\"ds-house-name\">Elm St house</b><span class=\"ds-house-pot\"><b>1,360</b><small>pts in the pot</small></span></span><span class=\"ds-house-faces\"><span class=\"ds-cap done\">AS</span><span class=\"ds-cap done\">PM</span><span class=\"ds-cap done\">AS</span><span class=\"ds-cap\">RK</span><span class=\"ds-cap\">KD</span></span><span class=\"ds-house-line\"><b>3 of 5</b> did First hockey on TV · 640 pts to a T-shirt</span></button>",
+      "css": ".ds-house { position:relative; overflow:hidden; display:block; width:100%; text-align:left; color:#fff; border:0; background:linear-gradient(165deg,#D9000F 0%,#B8000A 100%); border-radius:22px; padding:18px 18px 16px; box-shadow:0 12px 26px rgba(184,0,10,.28), inset 0 1px 0 rgba(255,255,255,.18); font-family:\"TCCC Unity Text\",\"Figtree\",system-ui,sans-serif; cursor:pointer; } .ds-house:focus-visible { outline:3px solid #E30613; outline-offset:2px; } .ds-house-top { display:flex; align-items:flex-start; justify-content:space-between; gap:12px; } .ds-house-name { font:800 25px/1.08 \"TCCC Unity Headline\",\"Figtree\",system-ui,sans-serif; letter-spacing:-.015em; } .ds-house-pot { text-align:right; line-height:1; } .ds-house-pot b { display:block; font:800 30px/1 \"TCCC Unity Headline\",\"Figtree\",system-ui,sans-serif; font-variant-numeric:tabular-nums; letter-spacing:-.01em; } .ds-house-pot small { display:block; margin-top:4px; font-size:13px; font-weight:700; color:rgba(255,255,255,.92); } .ds-house-faces { display:flex; flex-wrap:wrap; gap:6px; margin:12px 0; } .ds-cap { width:40px; height:40px; display:grid; place-items:center; font-size:13px; font-weight:800; color:#fff; background:rgba(255,255,255,.24); -webkit-mask:var(--cap) center/100% 100% no-repeat; mask:var(--cap) center/100% 100% no-repeat; border-radius:50%; } .ds-cap.done { background:#fff; color:#B8000A; } .ds-house-line { display:block; font-size:15px; line-height:1.4; } .ds-house-line b { font-weight:800; }"
+    },
+    {
+      "name": "Red Header",
+      "kind": "custom",
+      "refersTo": "red-header",
+      "description": "Flat Coke red field that opens every top-level screen, with a display title, one supporting line and an optional segmented control.",
+      "html": "<header class=\"ds-ph\"><h2>House ranks</h2><p>Houses ranked on total points this season</p><div class=\"ds-seg\"><button>House</button><button aria-pressed=\"true\">Ranks</button><button>Everyone</button></div></header>",
+      "css": ".ds-ph { background:#E30613; color:#fff; padding:28px 20px 24px; border-radius:0 0 30px 30px; font-family:\"TCCC Unity Text\",\"Figtree\",system-ui,sans-serif; } .ds-ph h2 { margin:0; font:800 40px/1 \"TCCC Unity Headline\",\"Figtree\",system-ui,sans-serif; letter-spacing:-.02em; } .ds-ph p { margin:6px 0 0; font-size:17px; font-weight:600; max-width:34ch; } .ds-seg { display:flex; margin-top:16px; padding:3px; border-radius:999px; background:rgba(0,0,0,.2); } .ds-seg button { flex:1; min-height:36px; border:0; border-radius:999px; background:none; color:#fff; font:700 15px \"TCCC Unity Text\",\"Figtree\",system-ui,sans-serif; cursor:pointer; transition:background .25s cubic-bezier(.2,.9,.25,1); } .ds-seg button[aria-pressed=true] { background:#fff; color:#B8000A; box-shadow:0 2px 6px rgba(0,0,0,.18); } .ds-seg button:focus-visible { outline:3px solid #fff; outline-offset:2px; }"
+    },
+    {
+      "name": "Tab Bar",
+      "kind": "nav",
+      "refersTo": "nav-tab-active",
+      "description": "Five-tab bottom bar; the active tab is a solid red 18px pill.",
+      "html": "<nav class=\"ds-nav\" aria-label=\"Main\"><button aria-current=\"page\"><svg viewBox=\"0 0 24 24\" width=\"24\" height=\"24\" fill=\"none\" stroke=\"currentColor\" stroke-width=\"2\" stroke-linejoin=\"round\"><path d=\"M4 10.5 12 4l8 6.5V20h-5v-6H9v6H4z\"/></svg>Home</button><button><svg viewBox=\"0 0 24 24\" width=\"24\" height=\"24\" fill=\"none\" stroke=\"currentColor\" stroke-width=\"2\"><circle cx=\"9\" cy=\"8\" r=\"3\"/><circle cx=\"17\" cy=\"9\" r=\"2.5\"/><path d=\"M3 20c0-3.3 2.7-6 6-6s6 2.7 6 6M15 14.5c3 0 5.5 2 5.5 5.5\"/></svg>House</button><button><svg viewBox=\"0 0 24 24\" width=\"24\" height=\"24\" fill=\"none\" stroke=\"currentColor\" stroke-width=\"2\"><rect x=\"5\" y=\"3\" width=\"14\" height=\"18\" rx=\"2\"/><circle cx=\"12\" cy=\"10\" r=\"3\"/><path d=\"M9 16h6\"/></svg>Passport</button></nav>",
+      "css": ".ds-nav { display:grid; grid-template-columns:repeat(3,1fr); gap:6px; padding:4px 6px 8px; background:rgba(255,255,255,.97); border-top:1px solid rgba(28,22,23,.09); } .ds-nav button { display:flex; flex-direction:column; align-items:center; justify-content:center; gap:3px; min-height:56px; border:0; border-radius:18px; background:none; color:#7A6E70; font:700 11px \"TCCC Unity Text\",\"Figtree\",system-ui,sans-serif; cursor:pointer; transition:background .25s cubic-bezier(.2,.9,.25,1), color .25s cubic-bezier(.2,.9,.25,1); } .ds-nav button:hover { color:#1C1617; } .ds-nav button[aria-current=page] { background:#E30613; color:#fff; } .ds-nav button:focus-visible { outline:3px solid #E30613; outline-offset:2px; }"
+    },
+    {
+      "name": "Passport Stamps",
+      "kind": "custom",
+      "refersTo": "card",
+      "description": "Stamped, this-week and not-yet stamp states in the 4-column Passport grid.",
+      "html": "<div class=\"ds-grid\"><div class=\"ds-stamp done\"><b>1</b>Visit an Indian Store<small>Stamped</small></div><div class=\"ds-stamp now\"><b>12</b>First hockey on TV<small>+100</small></div><div class=\"ds-stamp\"><b>13</b>First snow<small>+50</small></div></div>",
+      "css": ".ds-grid { display:grid; grid-template-columns:repeat(3,minmax(0,1fr)); gap:16px 8px; background:#fff; border-radius:22px; padding:16px 10px; box-shadow:0 1px 2px rgba(28,22,23,.05),0 6px 18px rgba(28,22,23,.06); font-family:\"TCCC Unity Text\",\"Figtree\",system-ui,sans-serif; } .ds-stamp { display:flex; flex-direction:column; align-items:center; text-align:center; font-size:12px; line-height:1.25; font-weight:600; color:#1C1617; } .ds-stamp b { width:50px; height:50px; border-radius:50%; display:grid; place-items:center; margin-bottom:6px; font:700 19px \"TCCC Unity Headline\",\"Figtree\",system-ui,sans-serif; font-variant-numeric:tabular-nums; background:#fff; color:#A99C9E; box-shadow:inset 0 0 0 2px rgba(28,22,23,.09); } .ds-stamp small { color:#B8000A; font-weight:500; } .ds-stamp.done b { background:#E30613; color:#fff; box-shadow:inset 0 0 0 3px rgba(255,255,255,.55); } .ds-stamp.done small { color:#6E6264; } .ds-stamp.now b { background:#fff; color:#E30613; box-shadow:inset 0 0 0 3px #E30613; }"
+    },
+    {
+      "name": "Cap Badge",
+      "kind": "chip",
+      "refersTo": "cap-badge",
+      "description": "Bottle-cap silhouette for avatars and point badges; blush when a housemate has not done this week's First.",
+      "html": "<span class=\"ds-capb\">ES</span> <span class=\"ds-capb ds-capb-off\">RK</span> <span class=\"ds-capb ds-capb-lg\">+10</span>",
+      "css": ".ds-capb { display:inline-grid; place-items:center; width:36px; height:36px; background:#E30613; color:#fff; font:800 14px \"TCCC Unity Text\",\"Figtree\",system-ui,sans-serif; -webkit-mask:var(--cap) center/100% 100% no-repeat; mask:var(--cap) center/100% 100% no-repeat; border-radius:50%; vertical-align:middle; } .ds-capb-off { background:#FDE8E7; color:#B8000A; } .ds-capb-lg { width:58px; height:58px; font:800 19px \"TCCC Unity Headline\",\"Figtree\",system-ui,sans-serif; }"
+    }
+  ],
+  "narrative": {
+    "northStar": "The Fridge Door",
+    "overview": "Every top-level screen opens on a flat field of Coke red, the way a can or a fridge door does, and the content sits below it on a faint red-tinted ground in warm white cards. The house leads: on Home the red header runs straight into a deeper red house card holding the pot, the housemates' bottle-cap faces and one status line. After that come white cards, each carrying one idea and at most one big red action. Red is never decoration. It marks the shell (headers, active tab), the house, and anything that earns or celebrates points.\n\nThe density is relaxed and thumb-first: a single column capped at 560px, 12px between cards, generous 50 to 54px pill actions, and heavy display type set tight. Depth is soft and warm: a two-layer ambient shadow under white cards, a red-tinted lift under the house card and primary pills, and no glass or blur on the redesigned surfaces. Motion is a soft spring on press, a calm fade-and-rise on entry, and one fizz of bubbles through the house card each time points land in the pot.\n\nThe system refuses the coffee-chain loyalty dashboard (a balance hero over an offer carousel) and the old full-screen map. The map survives as a greyscale card so that red stays the only hue on screen.",
+    "keyCharacteristics": [
+      "Coke red header field on every top-level screen, rounded 30px at the bottom.",
+      "The house card, a deep-red gradient, is the hero of Home and the home of the pot.",
+      "Warm white cards (22px radius) on a red-tinted ground, one idea per card.",
+      "Pill-shaped actions everywhere, solid red for the primary one.",
+      "A crimped bottle-cap silhouette for avatars, house faces and point badges.",
+      "Heavy, tightly tracked display type and tabular figures for every number.",
+      "Springy press feedback, staggered entrances and the fizz, all skipped under reduced motion."
+    ],
+    "rules": [
+      { "name": "The Red Means Us Rule", "body": "Red appears in three places only: the shell (header field, active tab), the house, and anything that earns or celebrates points. A white card gets at most one solid red element.", "section": "colors" },
+      { "name": "The Only Hue Rule", "body": "No other hue competes with red in the shell; the one exception is a small gold (#FFC23D) streak flame. Third-party imagery that brings its own colour, such as the map tiles, is desaturated (grayscale(1) contrast(.9) brightness(1.06)).", "section": "colors" },
+      { "name": "The Deep Red Text Rule", "body": "Red text on a light surface uses Deep Red, not Coke Red, wherever it must read as text (pill labels, tags, the selected segment, ghost buttons).", "section": "colors" },
+      { "name": "The Tabular Figures Rule", "body": "Every number (pot, points, ranks, stamp numbers, costs) is set with tabular figures. The body sets `\"tnum\" 1` globally, and display numbers repeat it.", "section": "typography" },
+      { "name": "The Heavy Display Rule", "body": "Display, headline and action text is always 800 with slightly negative tracking. Weight, not size, makes the hierarchy.", "section": "typography" },
+      { "name": "The Warm Shadow Rule", "body": "Shadows are tinted with Warm Ink or with red, never neutral black, and always soft and offset straight down.", "section": "elevation" }
+    ],
+    "dos": [
+      "Do open every top-level screen on the flat Coke Red (#E30613) header field, rounded 30px at the bottom.",
+      "Do put the house first: the house card leads Home, and the current house's row is Blush in every ranking.",
+      "Do give each white card (22px radius, 18px padding, card ambient shadow) one idea and at most one solid red action.",
+      "Do make every action a full pill, with point values inside the label (\"Take my selfie · +100\").",
+      "Do clip people and point badges to the bottle-cap mask and keep stamps circular.",
+      "Do set all numbers in tabular figures and display text at 800 with negative tracking.",
+      "Do use Deep Red (#B8000A) for red text on white or blush.",
+      "Do keep one fizz per points event and skip all motion under prefers-reduced-motion.",
+      "Do use the official Coca-Cola logo file supplied by the team in the logo slot. Until it arrives, show the dashed placeholder, and only in demo."
+    ],
+    "donts": [
+      "Don't redraw, trace or imitate the Coca-Cola logo; it is a team-supplied asset.",
+      "Don't swap in #F40009 for white-text surfaces; it fails the AA contrast the brand red was chosen for.",
+      "Don't build a balance hero over an offer carousel, or put the map back as the first screen.",
+      "Don't let another hue into the shell: desaturate third-party imagery such as map tiles.",
+      "Don't use glass, backdrop blur or neutral-black shadows on brand surfaces.",
+      "Don't set body or heading text in pure #000. Use Warm Ink (#1C1617).",
+      "Don't use Tertiary Ink (#A99C9E) for anything a user must read."
+    ]
+  }
+}
