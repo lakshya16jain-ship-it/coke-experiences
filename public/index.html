@@ -372,6 +372,23 @@ button.stamp.done,button.stamp.now{color:var(--ink)}
 .stamp small{display:block;margin-top:3px;font-size:10px;font-weight:600;color:var(--red)}
 .stamp.done small{color:var(--mute)}
 .fx-bit{position:absolute;z-index:40;border-radius:2px;pointer-events:none}
+/* House card: the house is the centre of the home screen */
+.house-card{position:absolute;z-index:3;top:calc(120px + env(safe-area-inset-top));left:max(12px,calc((100% - 560px)/2));right:max(68px,calc((100% - 560px)/2));display:block;text-align:left;color:var(--ink);background:var(--cell);border-radius:16px;padding:12px 14px 12px;box-shadow:0 6px 20px rgba(0,0,0,.14);cursor:pointer}
+.house-card:focus-visible{outline:3px solid var(--red);outline-offset:2px}
+.house-card .hc-top{display:flex;align-items:baseline;gap:10px}
+.house-card .hc-name{flex:1;min-width:0;font:800 20px/1.1 var(--disp);overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.house-card .hc-faces{display:flex;margin:10px 0 8px;padding-left:4px}
+.house-card .hc-face{width:32px;height:32px;margin-left:-4px;border-radius:50%;display:grid;place-items:center;font-size:12px;font-weight:700;background:var(--fill);color:var(--sec);border:2px solid var(--cell);position:relative}
+.house-card .hc-face.done{background:var(--red);color:#fff}
+.house-card .hc-face.done::after{content:"";position:absolute;right:-3px;bottom:-3px;width:13px;height:13px;border-radius:50%;background:#fff url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24'%3E%3Cpath d='M5 12l5 5 9-10' fill='none' stroke='%23E3001B' stroke-width='4' stroke-linecap='round' stroke-linejoin='round'/%3E%3C/svg%3E") center/9px no-repeat;box-shadow:0 1px 2px rgba(0,0,0,.25)}
+.house-card .hc-face.add{background:transparent;color:var(--red);border:2px dashed currentColor;margin-left:4px}
+.house-card .hc-line{display:block;font-size:14px;color:var(--sec);line-height:1.35;text-wrap:pretty}
+.house-card .hc-line b{color:var(--ink);font-weight:600}
+.house-card.empty{background:var(--red);color:#fff}
+.house-card.empty .hc-line{color:rgba(255,255,255,.9)}
+.house-card.empty .hc-line b{color:#fff}
+.lb .rw.me{background:color-mix(in srgb,var(--red) 8%,transparent);border-radius:10px}
+.av.done{background:var(--red);color:#fff}
 </style>
 <script src="firebase-config.js"></script>
 <script src="vendor/motion-11.18.2.js"></script>
@@ -386,6 +403,7 @@ button.stamp.done,button.stamp.now{color:var(--ink)}
       <div class="pill" title="Weeks in a row" aria-label="Streak in weeks"><svg viewBox="0 0 24 24" fill="#FF9500"><path d="M12 2c1 4 6 6 6 12a6 6 0 0 1-12 0c0-3 2-5 3-6 0 2 1 3 2 3 0-3-1-6 1-9z"/></svg><b id="streak">4</b><span style="color:var(--sec);font-weight:500">wks</span></div>
       </div>
     </header>
+    <button class="house-card" id="houseCard" aria-label="Your house" hidden></button>
     <div class="tools">
       <button class="round" id="evBtn" aria-label="Events near you"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><rect x="3" y="5" width="18" height="16" rx="3"/><path d="M3 10h18M8 3v4M16 3v4"/><circle cx="12" cy="15.5" r="1.6" fill="currentColor"/></svg></button>
       <button class="round" id="heatBtn" aria-pressed="false" aria-label="Show hot spots"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><circle cx="12" cy="12" r="3"/><circle cx="12" cy="12" r="7" opacity=".6"/><circle cx="12" cy="12" r="10.5" opacity=".3"/></svg></button>
@@ -1602,7 +1620,7 @@ async function saveOrShare(blob, filename, title) {
 const CLOUD_PREFS = ['aiOk','board','coarse','family','share','squadOnly','sqPts','nudgeOk','rsvpVis','liveVis'];
 let prefsTimer;
 function saveCloudPreferences(){
-  if (!CAP.fn || !CAP.me) return;
+  if (!CAP.fn || !CAP.me || !CAP.db) return;
   const user=CAP.me;
   clearTimeout(prefsTimer);
   prefsTimer=setTimeout(()=>{
@@ -1621,9 +1639,9 @@ function updateBalance(){
  const pool=S.squad?CAP.pool:null;
  CAP.verifiedBalance=pool?(pool.earned??0)-(pool.spent??0):(CAP.personal??0);
  CAP.prizeEntries=pool?(pool.prizeEntries??0):(CAP.personalEntries??0);
- hud();if($('#pg-rewards'))renderCloudRewards()}
+ hud();renderHouseCard();if($('#pg-rewards'))renderCloudRewards()}
 async function loadCloudAccount(){
-  if (!CAP.fn || !CAP.me) return;
+  if (!CAP.fn || !CAP.me || !CAP.db) return;
   const user=CAP.me;
   try {
     const record=await CAP.db.doc('accountPreferences/'+user).get();
@@ -1643,7 +1661,7 @@ async function loadCloudAccount(){
 }
 
 async function loadCampaign() {
-  if (!CAP.fn || !CAP.me) return;
+  if (!CAP.fn || !CAP.me || !CAP.db) return;
   CAP.stamps = new Set();
   const [weeks, stamps, events] = await Promise.allSettled([
     CAP.db.collection('campaignWeeks').where('enabled', '==', true).limit(52).get(),
@@ -1811,7 +1829,7 @@ let NAMES={};
 async function names(ids){ids=[...new Set(ids)].filter(i=>i&&!(i in NAMES)&&!String(i).startsWith('sample-'));for(const i of ids)NAMES[i]='';if(!ids.length||!CAP.user||!CAP.user.profiles)return;try{const ps=await CAP.user.profiles(ids);for(const i of ids)NAMES[i]=(ps[i]&&ps[i].name)||'';renderFeed()}catch(e){}}
 const nameOf=o=>o.demoName||NAMES[o.uid]||(o.uid===CAP.me?'You':'Newcomer');
 const initials=n=>n.split(/\s+/).map(w=>w[0]||'').join('').slice(0,2).toUpperCase();
-function renderFeed(){
+function renderFeed(){renderHouseCard();
  const pg=$('#pg-feed');if(!pg)return;
  const who0=FEED.who||'all';let h=`<header class="ph"><h2>Feed</h2><p>Newcomers’ Firsts in Brampton this week</p><div class="seg" role="group" aria-label="Feed view"><button data-m="posts" data-who="all" aria-pressed="${FEED.mode==='posts'&&who0==='all'}">Everyone</button><button data-m="posts" data-who="fr" aria-pressed="${FEED.mode==='posts'&&who0==='fr'}">Friends</button><button data-m="squad" aria-pressed="${FEED.mode==='squad'}">House</button><button data-m="lb" aria-pressed="${FEED.mode==='lb'}">Ranks</button></div></header>`;
  if(FEED.mode==='squad'){pg.innerHTML=h+squadHTML();pg.querySelectorAll('[data-m]').forEach(b=>b.onclick=()=>{FEED.mode=b.dataset.m;if(b.dataset.who)FEED.who=b.dataset.who;renderFeed()});wireSquad(pg);names(SOC.members.map(m=>m.uid));return}
@@ -1824,13 +1842,13 @@ function renderFeed(){
   if(!PL.length&&FEED.status==='ok')h+=who==='fr'?`<div class="empty">No posts from friends yet. Tap Add friend on someone’s post, or start a squad.</div>`:`<div class="empty">No posts yet. Finish this week’s First and be the first to post.</div>`;
   for(const p of PL){const n=nameOf(p),ch=FEED.cheers.filter(c=>c.pid===p.id),mine=ch.some(c=>c.uid===CAP.me),cm=FEED.comments.filter(c=>c.pid===p.id);
    h+=`<article class="post"><div class="hd"><span class="av">${esc(initials(n))}</span><div><b>${esc(n)}</b><small>${esc(p.city||'')}, ${esc(ago(+p.ts||0))}</small></div><span class="sp"></span>${p.uid&&p.uid!==CAP.me?`<button class="fr" data-fr="${esc(p.uid)}" aria-pressed="${(S.friends||[]).includes(p.uid)}">${(S.friends||[]).includes(p.uid)?'Friends':'Add friend'}</button>`:''}<span class="wkchip" title="${esc(p.title)}">Week ${esc(p.week)}</span></div>${imgSrc(p.img)?`<img src="${esc(imgSrc(p.img))}" alt="${esc(n)}’s photo: ${esc(p.title)}" loading="lazy">`:''}<div class="cap">${esc(p.caption)}${p.sample?'<div class="sample">Sample post</div>':''}</div><div class="ft"><button data-ch="${esc(p.id)}" aria-pressed="${mine}">${mine?ICON.cheersOn:ICON.cheers}${ch.length} Cheers</button><button data-cm="${esc(p.id)}">${ICON.cmt}${cm.length}</button></div></article>`}}
- else{const pl=FEED.players;h+=`<div class="card lb"><b>Top newcomers this season</b>${pl.length?pl.map((r,i)=>`<div class="rw ${r.uid===CAP.me?'me':''}"><span class="n">${i+1}</span><span class="av" style="width:32px;height:32px;font-size:13px">${esc(initials(nameOf(r)))}</span><div><b>${esc(nameOf(r))}</b><small>${esc(r.done)} Firsts${r.sample?' (sample)':''}</small></div><span class="cost">${esc(fmt(+r.pts||0))}</span></div>`).join(''):'<div class="empty">No players yet.</div>'}</div><div class="card"><b>Bring a newcomer friend</b><p style="margin:4px 0 10px;color:var(--mute)">You both get +50 when they finish their first week.</p><button class="btn ghost" id="inv">Copy invite link</button></div>`}
+ else{h+=houseRanksHTML()}
  pg.innerHTML=h;
  pg.querySelectorAll('[data-m]').forEach(b=>b.onclick=()=>{FEED.mode=b.dataset.m;if(b.dataset.who)FEED.who=b.dataset.who;renderFeed()});
  pg.querySelectorAll('[data-fr]').forEach(b=>b.onclick=()=>toggleFriend(b.dataset.fr));
  pg.querySelectorAll('[data-ch]').forEach(b=>b.onclick=()=>cheer(b.dataset.ch));
  pg.querySelectorAll('[data-cm]').forEach(b=>b.onclick=()=>comments(b.dataset.cm));
- const iv=$('#inv');if(iv)iv.onclick=()=>navigator.clipboard?.writeText(location.href.split('#')[0]+'#invite').then(()=>toast('Invite link copied'),()=>toast('Copy blocked in this view'));
+ const iv=$('#inv');if(iv)iv.onclick=()=>S.squad?inviteHousemates():(houseAsked=false,maybeAskForHouse());
  names([...FEED.posts,...FEED.players,...FEED.comments].map(o=>o.uid))}
 async function cheer(pid){if(!CAP.db||!CAP.me)return toast('Sign in to cheer');const id=(pid+'__'+CAP.me).replace(/[^A-Za-z0-9_\-.~:@+]/g,'_');const ex=FEED.cheers.some(c=>c.pid===pid&&c.uid===CAP.me);
  try{ex?await CAP.db.doc('cheers/'+id).delete():await CAP.db.doc('cheers/'+id).set({pid,uid:CAP.me,ts:Date.now()})}catch(e){toast('You need Contributor access to cheer')}}
@@ -1861,7 +1879,7 @@ function renderPages(){
  document.querySelectorAll('[data-r]').forEach(b=>b.onclick=()=>{const c=CAT[+b.dataset.r];S.pts-=c[2];save();hud();renderPages();redeem(c[0])});
  if(CAP.fn){renderCloudRewards();return renderPagesRest()}
  renderPagesRest()}
-function houseContribHTML(){const c=CAP.pool?.contributions||{},rows=Object.entries(c).filter(([,v])=>v>0).sort((a,b)=>b[1]-a[1]);if(!rows.length)return '<div class="card"><b>Who put in what</b><p style="margin:4px 0;color:var(--mute)">Nothing yet. Every verified First and Coke from anyone in the house lands here.</p></div>';const top=rows[0][1];return '<div class="card"><b>Who put in what</b>'+rows.map(([uid,v])=>{const nm=uid===CAP.me?'You':nameOf({uid});return '<div class="rw"><span class="av">'+esc(initials(nm))+'</span><div style="flex:1"><b>'+esc(nm)+'</b><div class="bar" style="margin:4px 0 0"><i style="width:'+Math.max(4,v/top*100)+'%"></i></div></div><span class="cost">'+esc(fmt(v))+'</span></div>'}).join('')+'</div>'}
+function houseContribHTML(){const c=CAP.pool?.contributions||{},rows=Object.entries(c).filter(([,v])=>v>0).sort((a,b)=>b[1]-a[1]);if(!rows.length)return '<div class="card"><b>Who put in what</b><p style="margin:4px 0;color:var(--mute)">Nothing yet. Every verified First and Coke from anyone in the house lands here.</p></div>';const top=rows[0][1];return '<div class="card"><b>Who put in what</b>'+rows.map(([uid,v])=>{const nm=uid===CAP.me?'You':nameOf({uid});return '<div class="rw"><span class="av">'+esc(initials(uid===CAP.me?(NAMES[CAP.me]||'You'):nm))+'</span><div style="flex:1"><b>'+esc(nm)+'</b><div class="bar" style="margin:4px 0 0"><i style="width:'+Math.max(4,v/top*100)+'%"></i></div></div><span class="cost">'+esc(fmt(v))+'</span></div>'}).join('')+'</div>'}
 function renderCloudRewards(){
  const bal=CAP.verifiedBalance??0,next=REWARDS.find(r=>r.cost>bal);
  $('#pg-rewards').innerHTML=`<header class="ph"><h2><span id="verifiedBalance">${fmt(bal)}</span> pts</h2><p>${S.squad?'House pot: '+esc(squadOf(S.squad)?.name||'your house')+'. ':''}${next?fmt(next.cost-bal)+' pts to '+esc(next.short)+'. ':''}${S.squad?'Anyone in the house can spend it.':'Spend points like cash.'}</p></header>${S.squad?houseContribHTML():'<div class="card"><b>Pool points with your house</b><p style="margin:4px 0 10px;color:var(--mute)">Join or start your house to put everyone’s points in one pot.</p><button class="btn" id="rwHouse">Set up my house</button></div>'}
@@ -1876,7 +1894,7 @@ const REWARDS=[
  {id:'coke-6pack',name:'Coca-Cola 6-pack',short:'a 6-pack',where:'At participating stores',cost:500},
  {id:'merch-tote',name:'Coca-Cola tote bag',short:'a tote bag',where:'Merch, shipped or picked up at an event',cost:1000},
  {id:'prize-entry',name:'Grand prize entry',short:'a grand prize entry',where:'Trip home, drawn at Week 52',cost:1500},
- {id:'merch-tee',name:'Coca-Cola T-shirt',short:'a T-shirt',where:'Merch, shipped or picked up at an event',cost:2000}];
+ {id:'merch-tee',name:'Coca-Cola T-shirt',short:'a T‑shirt',where:'Merch, shipped or picked up at an event',cost:2000}];
 async function loadRedemptions(){
  if(!CAP.db||!CAP.me)return;
  try{const s=await CAP.db.collection('redemptions').where('uid','==',CAP.me).limit(100).get();
@@ -2023,6 +2041,50 @@ async function inviteHousemates(){
   navigator.clipboard?.writeText(text).then(()=>toast('Invite copied'),()=>toast('Your code is '+code))};
  try{if(!window.qrcode)await loadScript('https://cdn.jsdelivr.net/npm/qrcode-generator@1.4.4/qrcode.js');const qr=window.qrcode(0,'M');qr.addData(link);qr.make();const t=$('#houseQR');if(t)t.innerHTML=qr.createImgTag(5,8,'House invite QR code')}catch(e){}}
 function setSquad(code){S.squad=code||'';pendingCode='';save();watchPool();renderFeed();renderPages();hud()}
+
+// Home-screen house card: who lives here, who has done this week's First, and the shared pot.
+const doneThisWeek=uid=>{const wk=CAP.activeWeek;if(!wk)return false;if(uid===CAP.me)return !!CAP.stamps?.has(wk);const p=FEED.players.find(r=>r.uid===uid);return +p?.wk===wk};
+function renderHouseCard(){
+ const card=$('#houseCard');if(!card)return;
+ if(!CAP.me){card.hidden=true;return}
+ card.hidden=false;
+ const sq=S.squad&&squadOf(S.squad);
+ if(!S.squad){
+  card.className='house-card empty';card.setAttribute('aria-label','Set up your house');
+  card.innerHTML='<span class="hc-top"><b class="hc-name">Set up your house</b></span><span class="hc-line"><b>Everyone you live with, one points pot.</b> Join with a housemate’s code or start your house.</span>';
+  card.onclick=()=>{houseAsked=false;maybeAskForHouse()};return}
+ const ms=membersOf(S.squad),done=ms.filter(m=>doneThisWeek(m.uid)),pot=CAP.verifiedBalance??0;
+ const order=[...done,...ms.filter(m=>!done.includes(m))];
+ const next=REWARDS.find(r=>r.id!=='prize-entry'&&r.cost>pot);
+ const wk=CAP.activeWeek,first=wk&&firstForWeek(wk);
+ const status=ms.length<2?'<b>Just you so far.</b> Invite your housemates to fill the pot faster.'
+  :`<b>${done.length} of ${ms.length}</b> did ${first?esc(first):'this week’s First'}${next?` · ${fmt(next.cost-pot)} pts to ${esc(next.short)}`:''}`;
+ card.className='house-card';card.setAttribute('aria-label',`${sq?.name||'Your house'}: ${fmt(pot)} points in the pot`);
+ card.innerHTML=`<span class="hc-top"><b class="hc-name">${esc(sq?.name||'Your house')}</b></span>
+  <span class="hc-faces">${order.slice(0,8).map(m=>{const nm=m.uid===CAP.me?(NAMES[CAP.me]||'You'):nameOf(m);return`<span class="hc-face ${doneThisWeek(m.uid)?'done':''}" title="${esc(nm)}">${esc(initials(nm))}</span>`}).join('')}${ms.length<2?'<span class="hc-face add" aria-hidden="true">+</span>':''}</span>
+  <span class="hc-line">${status}</span>`;
+ card.onclick=()=>{if(ms.length<2)return inviteHousemates();FEED.mode='squad';tab('feed');renderFeed()}}
+
+// Ranks: houses compete on total points earned (the public running total on each squad).
+function houseRanksHTML(){
+ const houses=SOC.squads.filter(s=>(s.earned??0)>0||s.id===S.squad).sort((a,b)=>(b.earned??0)-(a.earned??0));
+ const count=c=>SOC.members.filter(m=>m.code===c).length||(c===S.squad?1:0);
+ return`<div class="card lb"><b>Top houses this season</b>${houses.length?houses.slice(0,25).map((h,i)=>`<div class="rw ${h.id===S.squad?'me':''}"><span class="n">${i+1}</span><span class="av" style="width:32px;height:32px;font-size:13px">${esc(initials(h.name||'House'))}</span><div><b>${esc(h.name||'House')}</b>${count(h.id)?`<small>${count(h.id)} ${count(h.id)===1?'housemate':'housemates'}</small>`:''}</div><span class="cost">${esc(fmt(h.earned??0))}</span></div>`).join(''):'<div class="empty">No houses on the board yet. Earn points as a house to get on it.</div>'}</div>
+ <div class="card"><b>Bring your whole house</b><p style="margin:4px 0 10px;color:var(--mute)">Every housemate who joins adds to the same pot and climbs the board with you.</p><button class="btn ghost" id="inv">Invite housemates</button></div>`}
+
+// ?demo=house: a sample house for screenshots and presenting, with no sign-in or backend.
+function startHouseDemo(){
+ const wk=demoCampaignWeek();
+ Object.assign(CAP,{fn:()=>async()=>{const e=new Error('Demo mode: nothing is saved. Sign in to the real app to do this.');e.code='functions/demo';throw e},user:{verified:()=>true,provider:'demo',isAnon:()=>false},me:'demo-you',activeWeek:wk,stamps:new Set([...Array(wk).keys()].map(i=>i+1).filter(n=>n%3!==2)),personal:0,streak:3});
+ Object.assign(NAMES,{'demo-you':'Aarav S.','demo-priya':'Priya M.','demo-rohan':'Rohan K.','demo-ananya':'Ananya S.','demo-kabir':'Kabir D.'});
+ const house=[['demo-you',420],['demo-priya',510],['demo-rohan',180],['demo-ananya',250],['demo-kabir',0]];
+ SOC.squads=[{id:'ELM42K',code:'ELM42K',name:'Elm St house',earned:1360},{id:'DUN7QX',name:'Dundas co-op',earned:1820},{id:'KNG3PL',name:'King St basement crew',earned:940},{id:'QNS8RT',name:'Queen St six',earned:610}];
+ SOC.members=house.map(([uid])=>({id:'ELM42K__'+uid,code:'ELM42K',uid,nudge:true}));SOC.membersLoaded=true;SOC.ok=true;
+ FEED.players=[{uid:'demo-priya',wk,pts:510,done:wk-1},{uid:'demo-rohan',wk:wk-1,pts:180,done:wk-3},{uid:'demo-ananya',wk,pts:250,done:wk-2},{uid:'demo-kabir',wk:0,pts:0,done:2}];
+ FEED.status='ok';houseAsked=true;S.squad='ELM42K';MEM.loaded=true;
+ CAP.pool={earned:1360,spent:0,prizeEntries:0,contributions:Object.fromEntries(house)};
+ setAccountGate(false);updateBalance();hud();renderPages();renderFeed();renderEvents();renderHouseCard();startStreetMap();
+ toast('Demo house: sample data, nothing is saved')}
 async function createSquad(name,busy){
  name=String(name||'').trim().slice(0,32);if(!name)return toast('Give your house a name');
  const r=await squadCall('createSquad',{name},busy);if(!r)return;
@@ -2044,12 +2106,12 @@ function squadHTML(){
   <label class="lbl" for="sqName">Start your house</label><div class="inrow"><input id="sqName" maxlength="32" placeholder="Elm St house"><button class="btn sm" id="sqNew">Start</button></div>
   <label class="lbl" for="sqCode" style="margin-top:16px">Have a code?</label><div class="inrow"><input id="sqCode" maxlength="8" placeholder="6-letter code" value="${esc(pendingCode)}" autocapitalize="characters" style="text-transform:uppercase;letter-spacing:.08em"><button class="btn sm" id="sqJoin">Join</button></div></div>
   ${SOC.squads.some(s=>s.sample)?`<p class="sample" style="text-align:center">Try the sample squad code DESI26</p>`:''}`}
- const ms=membersOf(sq.id).map(m=>({...m,st:statOf(m.uid)})).sort((a,b)=>(b.st.wk===S.week)-(a.st.wk===S.week)||b.st.pts-a.st.pts);
- const n=ms.length,doneN=ms.filter(m=>m.st.wk===S.week).length,streak=n?Math.min(...ms.map(m=>m.st.wk===S.week?m.st.streak:Math.max(0,m.st.streak-1))):0;
+ const ms=membersOf(sq.id).map(m=>({...m,st:statOf(m.uid)})).sort((a,b)=>doneThisWeek(b.uid)-doneThisWeek(a.uid)||(CAP.pool?.contributions?.[b.uid]??0)-(CAP.pool?.contributions?.[a.uid]??0));
+ const n=ms.length,doneN=ms.filter(m=>doneThisWeek(m.uid)).length,streak=n?Math.min(...ms.map(m=>doneThisWeek(m.uid)?m.st.streak:Math.max(0,m.st.streak-1))):0;
  return`<div class="squad"><div class="sqhd"><b class="wide">${esc(sq.name)}</b><div class="sqcode" title="Squad code"><b>${esc(sq.id)}</b></div></div>
-  <div class="bar"><i style="width:${n?doneN/n*100:0}%"></i></div><small style="color:#DCD3D4">${doneN} of ${n} finished Week ${S.week}: ${esc(PINS[0].name)}</small>
+  <div class="bar"><i style="width:${n?doneN/n*100:0}%"></i></div><small style="color:#DCD3D4">${doneN} of ${n} finished Week ${CAP.activeWeek||S.week}: ${esc(firstForWeek(CAP.activeWeek||S.week)||PINS[0].name)}</small>
   <div class="sqstats"><span><b>${streak} ${streak===1?'week':'weeks'}</b>Squad streak</span><span><b>${fmt(CAP.verifiedBalance??0)}</b>House pot</span><span><b>${n} of 10</b>Housemates</span></div></div>
- <div class="card">${ms.map(m=>{const me=m.uid===CAP.me,nm=me?'You':nameOf(m),ok=m.st.wk===S.week;return`<div class="rw"><span class="av">${esc(initials(nm))}</span><div><b>${esc(nm)}</b><small class="${ok?'ok':''}">${ok?'Week '+S.week+' done':'Not done this week'}</small></div><span class="sp"></span>${!me&&!ok&&m.nudge!==false?`<button class="btn sm ghost" data-nudge="${esc(m.uid)}">Nudge</button>`:`<span class="cost">${m.hidePts&&!me?'Points hidden':esc(fmt(CAP.pool?.contributions?.[m.uid]??0))+' pts in'}</span>`}</div>`}).join('')}</div>
+ <div class="card">${ms.map(m=>{const me=m.uid===CAP.me,nm=me?'You':nameOf(m),ok=doneThisWeek(m.uid);return`<div class="rw"><span class="av${ok?' done':''}">${esc(initials(me?(NAMES[CAP.me]||'You'):nm))}</span><div><b>${esc(nm)}</b><small class="${ok?'ok':''}">${ok?'Week '+(CAP.activeWeek||S.week)+' done':'Not done this week'}</small></div><span class="sp"></span>${!me&&!ok&&m.nudge!==false?`<button class="btn sm ghost" data-nudge="${esc(m.uid)}">Nudge</button>`:`<span class="cost">${m.hidePts&&!me?'Points hidden':esc(fmt(CAP.pool?.contributions?.[m.uid]??0))+' pts in'}</span>`}</div>`}).join('')}</div>
  <div class="row" style="gap:10px"><button class="btn ghost" id="sqCopy">Invite housemates</button><button class="btn ghost" id="sqLeave">Leave house</button></div>`}
 function wireSquad(pg){
  const nb=pg.querySelector('#sqNew');if(nb)nb.onclick=()=>createSquad($('#sqName').value);
@@ -2344,6 +2406,7 @@ async function startStreetMap() {
 
 // ---------- boot ----------
 (async()=>{
+ if(new URLSearchParams(location.search).get('demo')==='house'){startHouseDemo();return}
  setAccountGate(true);
  const config = await firebaseConfig().catch(() => null);
  if (!config) { showAccountGate('Firebase is unavailable. Check your connection and try again.'); return; }

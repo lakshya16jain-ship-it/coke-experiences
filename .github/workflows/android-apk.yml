@@ -1,11 +1,11 @@
-# Builds the Android app in GitHub's cloud on every push, so nobody needs Android Studio.
-# The APK is published to the "android-latest" release:
+# Builds the Android app in GitHub's cloud, so nobody needs Android Studio.
+# Runs only on request (Actions tab > Android APK > Run workflow) or when a version tag like v1.0.0 is pushed;
+# everyday pushes update just the website. The APK is published to the "android-latest" release:
 # https://github.com/lakshya16jain-ship-it/coke-experiences/releases/download/android-latest/coca-cola-experiences.apk
 name: Android APK
 on:
   push:
-    branches: [main, 'feature/**']
-    paths-ignore: ['docs/**', 'drinknn/**', '**/*.md']
+    tags: ['v*']
   workflow_dispatch: {}
 permissions: { contents: write }
 concurrency: { group: android-apk, cancel-in-progress: true }

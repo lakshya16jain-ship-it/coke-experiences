@@ -360,3 +360,20 @@ button.stamp.done,button.stamp.now{color:var(--ink)}
 .stamp small{display:block;margin-top:3px;font-size:10px;font-weight:600;color:var(--red)}
 .stamp.done small{color:var(--mute)}
 .fx-bit{position:absolute;z-index:40;border-radius:2px;pointer-events:none}
+/* House card: the house is the centre of the home screen */
+.house-card{position:absolute;z-index:3;top:calc(120px + env(safe-area-inset-top));left:max(12px,calc((100% - 560px)/2));right:max(68px,calc((100% - 560px)/2));display:block;text-align:left;color:var(--ink);background:var(--cell);border-radius:16px;padding:12px 14px 12px;box-shadow:0 6px 20px rgba(0,0,0,.14);cursor:pointer}
+.house-card:focus-visible{outline:3px solid var(--red);outline-offset:2px}
+.house-card .hc-top{display:flex;align-items:baseline;gap:10px}
+.house-card .hc-name{flex:1;min-width:0;font:800 20px/1.1 var(--disp);overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.house-card .hc-faces{display:flex;margin:10px 0 8px;padding-left:4px}
+.house-card .hc-face{width:32px;height:32px;margin-left:-4px;border-radius:50%;display:grid;place-items:center;font-size:12px;font-weight:700;background:var(--fill);color:var(--sec);border:2px solid var(--cell);position:relative}
+.house-card .hc-face.done{background:var(--red);color:#fff}
+.house-card .hc-face.done::after{content:"";position:absolute;right:-3px;bottom:-3px;width:13px;height:13px;border-radius:50%;background:#fff url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24'%3E%3Cpath d='M5 12l5 5 9-10' fill='none' stroke='%23E3001B' stroke-width='4' stroke-linecap='round' stroke-linejoin='round'/%3E%3C/svg%3E") center/9px no-repeat;box-shadow:0 1px 2px rgba(0,0,0,.25)}
+.house-card .hc-face.add{background:transparent;color:var(--red);border:2px dashed currentColor;margin-left:4px}
+.house-card .hc-line{display:block;font-size:14px;color:var(--sec);line-height:1.35;text-wrap:pretty}
+.house-card .hc-line b{color:var(--ink);font-weight:600}
+.house-card.empty{background:var(--red);color:#fff}
+.house-card.empty .hc-line{color:rgba(255,255,255,.9)}
+.house-card.empty .hc-line b{color:#fff}
+.lb .rw.me{background:color-mix(in srgb,var(--red) 8%,transparent);border-radius:10px}
+.av.done{background:var(--red);color:#fff}

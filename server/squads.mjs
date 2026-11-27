@@ -30,6 +30,8 @@ export function creditPool(transaction, store, code, uid, points) {
   transaction.set(store.doc(`squadPools/${code}`), {
     earned: FieldValue.increment(points), contributions: { [uid]: FieldValue.increment(points) }
   }, { merge: true });
+  // Public running total for the house rankings (the pool itself is members-only).
+  transaction.set(store.doc(`squads/${code}`), { earned: FieldValue.increment(points) }, { merge: true });
   transaction.set(store.doc(`openingAccounts/${uid}`), { pooledPoints: FieldValue.increment(points) }, { merge: true });
 }
 
