@@ -19,6 +19,10 @@ BU111 Live Case #6. A native app (Capacitor, iOS + Android, same web code) for f
 - **Server:** Vercel serverless, one route `api/[fn].js` (POST `/api/<name>` with a Firebase ID token), handlers in `server/*.mjs`. Firebase stays on the free Spark plan (Auth + Firestore only); no Cloud Functions.
 - **Native:** Capacitor (`capacitor.config.json`). Android APK builds in GitHub Actions on request or on a `v*` tag (`.github/workflows/android-apk.yml`).
 - **Config:** `config/campuses.json` (GTA campuses and their cities; inlined into the app at build, read by the server).
+- **Verification models backend (`backend/`, Python):** FastAPI + PyTorch, per the AI implementation plan (`House_to_Home_AI_Implementation_Plan.pdf`). Engines in `backend/engines/`: FirstNN (COCO detector + Grounding DINO + MediaPipe faces + optional Gemini VLM), DrinkNN (detector/Grounding fallback, IoU tracker, MediaPipe lips, approach→contact→withdrawal, CLIP brand check with abstain), integrity (SHA-256, DCT pHash, recapture signal), FraudNN (rule weights 35/35/15/25; <30 routine, 30–59 step-up, ≥60 review). `policy.py` decides; `storage.py` award is an idempotent append-only ledger. Configs in `configs/` (challenges.json, sku_catalog.json, policy.json). The app uses it when `window.CCE_VERIFY_API` is set. No accuracy claims until `training/evaluate.py` runs on a locked, household-disjoint test set; `confidence` stays null until a head is trained.
+  - Setup: `py -3.12 -m venv backend/.venv`, `backend/.venv/Scripts/pip install -r backend/requirements.txt`.
+  - Tests: `cd backend && .venv/Scripts/python -m pytest` (fast) and `-m slow` (real models on `~/Downloads/DrinkNN_*.mp4` and `public/seed/`).
+  - Run: `cd backend && REPOSITORY=memory .venv/Scripts/uvicorn api:app --port 8000`.
 
 ## Data model (Firestore)
 

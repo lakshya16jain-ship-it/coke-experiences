@@ -1,0 +1,30 @@
+{
+  "_comment": "Server policy. Points come only from here and challenges.json, never from the client. Risk routing follows the AI implementation plan (07): <30 routine, 30-59 step-up, >=60 reviewer queue; no permanent action on score alone.",
+  "version": 1,
+  "campaign": { "start": "2026-09-07", "timezone": "America/Toronto", "weeks": 52 },
+  "points": {
+    "first_multiplier_in_week": 2,
+    "video_bonus": 50,
+    "video_cap_per_week": 1
+  },
+  "media": {
+    "max_photo_bytes": 8000000,
+    "max_video_bytes": 30000000,
+    "max_video_seconds": 12,
+    "photo_mimes": ["image/jpeg", "image/png", "image/webp"],
+    "video_mimes": ["video/mp4", "video/webm", "video/quicktime"],
+    "upload_token_seconds": 600,
+    "retention_days": 30
+  },
+  "quotas": { "submissions_per_hour": 12, "submissions_per_day": 40 },
+  "firstnn": { "grounding_threshold": 0.35, "verify_crop_probability": 0.5, "detector_threshold": 0.55, "sample_frames": 8 },
+  "drinknn": {
+    "fps": 8, "max_frames": 96, "contact_distance": 0.15, "approach_distance": 0.8,
+    "min_contact_frames": 2, "container_classes": ["bottle", "cup", "wine glass"]
+  },
+  "integrity": { "near_duplicate_hamming": 8 },
+  "risk": { "step_up": 30, "review": 60 },
+  "fraud_weights": {
+    "confirmed_replay": 35, "invalid_ledger_attempt": 35, "abnormal_velocity": 15, "confirmed_referral_abuse": 25
+  }
+}

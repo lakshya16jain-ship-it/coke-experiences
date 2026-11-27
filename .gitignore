@@ -19,3 +19,9 @@ gemini-key.txt
 .env*
 .claude/settings.local.json
 /screens/
+backend/.venv/
+backend/.media/
+backend/weights/
+__pycache__/
+.pytest_cache/
+.env

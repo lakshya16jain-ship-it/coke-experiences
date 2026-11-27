@@ -1256,12 +1256,44 @@ async function runOpeningCheck(check) {
   }
 }
 
+// Verification models backend (FirstNN / DrinkNN / FraudNN). Plan 09 flow: upload -> PUT -> finalize -> poll.
+// The server decides and credits points; the app only shows the authoritative result.
+async function verifyWithModels(kind, blob, week, onState = () => {}) {
+  const base = String(window.CCE_VERIFY_API).replace(/\/$/, '');
+  const token = await firebase.auth().currentUser.getIdToken();
+  const call = async (path, init = {}) => {
+    const response = await fetch(base + path, { ...init, headers: { Authorization: 'Bearer ' + token, 'Content-Type': 'application/json', ...(init.headers || {}) } });
+    const body = await response.json().catch(() => ({}));
+    if (!response.ok) throw new Error(body.detail || 'Verification is unavailable. Try again.');
+    return body;
+  };
+  const mime = (blob.type || 'video/webm').split(';')[0];
+  onState('Uploading…');
+  const up = await call('/v1/uploads', { method: 'POST', body: JSON.stringify({ kind, mime, size: blob.size, challenge_id: week }) });
+  const put = await fetch(base + up.upload_url, { method: 'PUT', headers: { 'X-Upload-Token': up.upload_token, 'Content-Type': mime }, body: blob });
+  if (!put.ok) throw new Error('Upload failed. Try again.');
+  await call(`/v1/submissions/${up.submission_id}/finalize`, { method: 'POST' });
+  onState(kind === 'first' ? 'Checking your First…' : 'Checking your video…');
+  let status, wait = 1200;
+  for (const started = Date.now(); Date.now() - started < 120000; wait = Math.min(wait * 1.5, 5000)) {
+    await new Promise(r => setTimeout(r, wait));
+    status = await call(`/v1/submissions/${up.submission_id}`);
+    if (['awarded', 'decided', 'review', 'error'].includes(status.state)) break;
+  }
+  if (!status || status.state === 'error') throw new Error('We couldn’t finish checking that. Try again.');
+  const reason = (status.reasons || [])[0] || '';
+  const accepted = status.decision === 'accept';
+  return kind === 'first'
+    ? { accepted, reason: status.state === 'review' ? 'A person will take a quick look and we’ll update your Passport.' : reason, points: status.awarded_points || 0, saved: false }
+    : { awarded: status.awarded_points || 0, reason: status.state === 'review' ? 'A person will take a quick look at this one.' : reason };
+}
+
 async function submitOpeningCheck(check) {
   $('#flowT').textContent = 'Checking your video';
   view('<p class="note" role="status">Checking your video…</p>');
   acts('');
   const clip = check.clip;
-  if (clip.size > 3_000_000) {
+  if (!window.CCE_VERIFY_API && clip.size > 3_000_000) {
     showOpeningResult(check, { title: 'Recording too large', detail: 'Try a new recording.' });
     return;
   }
@@ -1273,7 +1305,9 @@ async function submitOpeningCheck(check) {
       reader.readAsDataURL(clip);
     });
     const mimeType = clip.type.split(';')[0];
-    const { data } = await CAP.fn('verifyOpening')({ id: check.session, mimeType, video });
+    const { data } = window.CCE_VERIFY_API
+      ? { data: await verifyWithModels('drink', clip, null, text => { const s = $('#view .note'); if (s) s.textContent = text; }) }
+      : await CAP.fn('verifyOpening')({ id: check.session, mimeType, video });
     if (F !== check) return;
     check.clip = null;
     showOpeningResult(check, {
@@ -1589,7 +1623,9 @@ async function submitSelfie(check) {
   status.textContent = 'Checking your First…';
   try {
     const selfie = await imageBase64(check.photo);
-    const { data } = await CAP.fn('verifyWeeklyFirst')({ week: check.week, selfie, keep: check.keep });
+    const { data } = window.CCE_VERIFY_API
+      ? { data: await verifyWithModels('first', check.photo, check.week, text => { status.textContent = text; }) }
+      : await CAP.fn('verifyWeeklyFirst')({ week: check.week, selfie, keep: check.keep });
     if (F !== check) return;
     if (!data.accepted) {
       status.textContent = data.reason || 'We couldn’t verify this photo. Try another selfie.';
