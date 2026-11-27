@@ -1,20 +1,47 @@
-# Builds an installable Android APK in GitHub's cloud, so nobody needs Android Studio.
-# Run it from the Actions tab (Run workflow), then download the APK from the run's Artifacts.
+# Builds the Android app in GitHub's cloud on every push, so nobody needs Android Studio.
+# The APK is published to the "android-latest" release:
+# https://github.com/lakshya16jain-ship-it/coke-experiences/releases/download/android-latest/coca-cola-experiences.apk
 name: Android APK
-on: { workflow_dispatch: {} }
+on:
+  push:
+    branches: [main, 'feature/**']
+    paths-ignore: ['docs/**', 'drinknn/**', '**/*.md']
+  workflow_dispatch: {}
+permissions: { contents: write }
+concurrency: { group: android-apk, cancel-in-progress: true }
 jobs:
   apk:
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-node@v4
-        with: { node-version: 20 }
+        with: { node-version: 22 }
       - uses: actions/setup-java@v4
         with: { distribution: temurin, java-version: 21 }
       - uses: android-actions/setup-android@v3
       - run: node scripts/build.mjs
-      - run: npm i --no-save @capacitor/cli@7 @capacitor/core@7 @capacitor/android@7 @capacitor/filesystem@7 @capacitor/share@7
-      - run: npx cap add android && node scripts/cap-permissions.mjs && npx cap sync android
+      - run: npm i --no-save @capacitor/cli@7 @capacitor/core@7 @capacitor/android@7 @capacitor/filesystem@7 @capacitor/share@7 @capacitor/assets@3
+      - run: npx cap add android && node scripts/cap-permissions.mjs
+      - name: App icon and splash from the web icon
+        continue-on-error: true
+        run: |
+          mkdir -p assets
+          cp public/icons/icon-512.png assets/icon-only.png
+          cp public/icons/icon-512.png assets/icon-foreground.png
+          npx @capacitor/assets generate --android --iconBackgroundColor '#E3001B' --splashBackgroundColor '#E3001B'
+      - run: npx cap sync android
       - run: cd android && ./gradlew assembleDebug
+      - run: cp android/app/build/outputs/apk/debug/app-debug.apk coca-cola-experiences.apk
       - uses: actions/upload-artifact@v4
-        with: { name: coca-cola-experiences-debug-apk, path: android/app/build/outputs/apk/debug/app-debug.apk }
+        with: { name: coca-cola-experiences-apk, path: coca-cola-experiences.apk }
+      - name: Publish to the android-latest release
+        uses: softprops/action-gh-release@v2
+        with:
+          tag_name: android-latest
+          name: Android app (latest build)
+          prerelease: true
+          make_latest: false
+          body: |
+            Debug build from ${{ github.ref_name }} @ ${{ github.sha }}.
+            Install: open this page on an Android phone, download the APK, and allow "Install unknown apps" when asked.
+          files: coca-cola-experiences.apk

@@ -6,4 +6,5 @@ window.FIREBASE_CONFIG = {
     "messagingSenderId":  "113007573544",
     "appId":  "1:113007573544:web:defb2c6548eeffd2e9131d"
 };
-window.FIREBASE_REGION = 'northamerica-northeast1';
+// The native Android/iOS app and local previews call the API on the deployed Vercel site.
+window.CCE_API_BASE = 'https://coke-experiences.vercel.app';
