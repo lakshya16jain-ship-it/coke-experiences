@@ -7,7 +7,7 @@ service cloud.firestore {
     function staff() { return signedIn() && request.auth.token.staff == true; }
     function writesOwn() { return signedIn() && request.resource.data.uid == me(); }
     function ownsDoc() { return signedIn() && resource.data.uid == me(); }
-    function inSquad(code) { return exists(/databases/$(database)/documents/squadMembers/$(code + '__' + me())); }
+    function inHouse(code) { return exists(/databases/$(database)/documents/houseMembers/$(code + '__' + me())); }
 
     match /campaignWeeks/{week} {
       allow read: if signedIn();
@@ -19,7 +19,7 @@ service cloud.firestore {
       allow read, delete: if signedIn() && me() == uid;
       allow create, update: if signedIn() && me() == uid
         && request.resource.data.keys().hasOnly([
-          'aiOk','board','coarse','family','share','squadOnly','sqPts','nudgeOk','rsvpVis','liveVis'
+          'aiOk','board','coarse','family','share','houseOnly','sqPts','nudgeOk','rsvpVis','liveVis'
         ]);
     }
     match /openingAccounts/{uid} {
@@ -30,16 +30,19 @@ service cloud.firestore {
     }
     // Reward codes, created only by redeemReward.
     match /redemptions/{id} {
-      allow read: if ownsDoc() || (signedIn() && resource.data.squad is string && inSquad(resource.data.squad));
+      allow read: if ownsDoc() || (signedIn() && resource.data.house is string && inHouse(resource.data.house));
     }
     // Digital Memories: written only by verifyWeeklyFirst. Photos stay in Storage behind getMemoryPhoto.
     match /memories/{uid}/items/{week} {
       allow read: if signedIn() && me() == uid;
     }
 
+    // Profiles (first name, arrival month, campus) and personal ranks are written only by the API.
     match /profiles/{uid} {
       allow read: if signedIn();
-      allow write: if signedIn() && uid == me();
+    }
+    match /leaders/{uid} {
+      allow read: if signedIn();
     }
     // Leaderboard row. Deleted when "Show me on the leaderboard" is off.
     match /players/{uid} {
@@ -62,23 +65,23 @@ service cloud.firestore {
       allow create: if writesOwn() && id == request.resource.data.pid + '__' + me();
       allow delete: if ownsDoc();
     }
-    // House squads: created, joined and left only through the API, which also owns the points pool.
-    match /squads/{code} {
+    // Houses: created, joined and left only through the API, which also owns the points pool.
+    match /houses/{code} {
       allow read: if signedIn();
-      // "Share my posts with my squad only": only members can read these.
+      // "Share my posts with my house only": only members can read these.
       match /posts/{id} {
-        allow read: if signedIn() && inSquad(code);
-        allow create: if writesOwn() && inSquad(code);
+        allow read: if signedIn() && inHouse(code);
+        allow create: if writesOwn() && inHouse(code);
         allow delete: if ownsDoc();
       }
     }
-    match /squadMembers/{id} {
+    match /houseMembers/{id} {
       allow read: if signedIn();
       // Members may change only their own privacy toggles.
       allow update: if ownsDoc() && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['nudge', 'hidePts', 'ts']);
     }
-    match /squadPools/{code} {
-      allow read: if signedIn() && inSquad(code);
+    match /housePools/{code} {
+      allow read: if signedIn() && inHouse(code);
     }
     match /rsvps/{id} {
       allow read: if signedIn();

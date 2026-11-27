@@ -1,0 +1,50 @@
+# Coca-Cola: House to Home
+
+BU111 Live Case #6. A native app (Capacitor, iOS + Android, same web code) for first-year Indian students living together in shared housing, piloting in the GTA. Roommates join as a house, do a new Canadian "First" every week, prove they bought Coca-Cola, and earn personal and house points toward rewards and a draw for a trip home to India.
+
+## Source of truth
+
+- **The pitch deck wins.** `docs/deck.pptx` (CocaCola_Experiences_Strategy). When the app and the deck disagree, change the app. Points rules: deck slides 16, A7, A36, A37, A42. Fraud: A11, A45–A49. Privacy: Risk 4.
+- `PRODUCT.md` (product brief) and `DESIGN.md` (visual system) are Impeccable records; keep them in step with the deck.
+
+## Rules
+
+- Never commit `service-account.json`, `gemini-key.txt`, `.env*` files or real Firebase keys. (`public/firebase-config.js` holds the public web config only, which is designed to be public.)
+- Points live only on the server. Clients never write points, balances, memberships or profiles; Firestore rules enforce it.
+- Work in phases; commit after each phase.
+
+## Architecture
+
+- **App:** plain HTML/CSS/JS in `src/`, assembled into `public/index.html` by `node scripts/build.mjs`. `src/js/00-motion.js` (Motion animations), `01-core.js` (state, Firsts calendar, points table), `02-map.js`, `03-app.js` (everything else). Styles: legacy `src/styles.css` + brand layer `src/brand.css`.
+- **Server:** Vercel serverless, one route `api/[fn].js` (POST `/api/<name>` with a Firebase ID token), handlers in `server/*.mjs`. Firebase stays on the free Spark plan (Auth + Firestore only); no Cloud Functions.
+- **Native:** Capacitor (`capacitor.config.json`). Android APK builds in GitHub Actions on request or on a `v*` tag (`.github/workflows/android-apk.yml`).
+- **Config:** `config/campuses.json` (GTA campuses and their cities; inlined into the app at build, read by the server).
+
+## Data model (Firestore)
+
+| Collection | Written by | Notes |
+| --- | --- | --- |
+| `profiles/{uid}` | API `saveProfile` | firstName, arrivalMonth (YYYY-MM), campus, city. Nothing else. |
+| `houses/{code}` | API | name, captain, campus, city, members, earned. Public, for House vs House boards. |
+| `houseMembers/{code}__{uid}` | API | One house per user. Members may edit only their own nudge/hidePts. |
+| `housePools/{code}` | API | Shared house points (members only). |
+| `leaders/{uid}` | API | Personal ranks: firstName, campus, city, house, points. |
+| `openingAccounts/{uid}` | API | Personal point fields, stamps, attempts. |
+
+Houses hold 2–8 roommates; the House Captain creates the house and shares a 6-character code or link. Solo play stays allowed (deck A14).
+
+## Sign-up
+
+Phone number + SMS code (Firebase phone auth, invisible reCAPTCHA), email as fallback. Real SMS needs billing on the Firebase project; Firebase test phone numbers work without it.
+
+## Commands
+
+- `npm run build` builds `public/index.html`.
+- `vercel deploy --prod` deploys the site and API (CLI logged in as the team account).
+- `npm run deploy:rules` deploys Firestore rules and indexes.
+- `npm run schedule` publishes the 52 weeks (needs `service-account.json`).
+- `http://localhost:5173/?demo=house` shows a sample house with no sign-in.
+
+## Phase log
+
+- **Phase 1 (households):** phone sign-up, profile (first name, arrival month, campus), houses with a House Captain, 2–8 size, one house per user, "squad" renamed to "house" everywhere, House vs House boards (campus, city, national) plus personal ranks.

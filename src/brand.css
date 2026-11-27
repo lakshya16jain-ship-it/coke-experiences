@@ -121,3 +121,15 @@ nav button[aria-current=page]{background:var(--red);color:#fff}
 .demo .home::before,.demo .ph::before{content:"Sample house · demo data";display:block;width:max-content;margin:0 0 10px;padding:4px 10px;border-radius:999px;background:rgba(0,0,0,.25);color:#fff;font:700 13px var(--f)}
 .demo .home::before{margin-inline:auto 0;margin-left:max(0px,calc((100% - 528px)/2))}
 .card .rw>.cost{white-space:normal;text-align:right;max-width:55%}
+/* Phase 1: houses */
+.captain{display:inline-block;margin-left:6px;padding:2px 8px;border-radius:999px;background:var(--red);color:#fff;font:800 11px var(--f);letter-spacing:.02em;vertical-align:2px}
+.note-card{margin:0 0 10px;padding:12px 14px;border-radius:16px;background:var(--blush);color:var(--red-d);font-weight:700;font-size:15px}
+.rank-seg{margin:0 0 14px;background:var(--cell);box-shadow:var(--shadow);padding:3px}
+.rank-seg button[aria-pressed=true]{background:var(--red);color:#fff}
+.account-panel select{width:100%;min-height:48px;border-radius:12px;border:1px solid var(--sep);padding:0 12px;font:inherit;background:#fff;color:var(--ink)}
+.account-panel form{display:grid;gap:8px;margin:8px 0 4px}
+.account-panel label{display:block;margin-top:8px;font-weight:700;font-size:15px;color:var(--ink)}
+.account-panel input{display:block;width:100%;min-height:50px;border-radius:12px;border:1px solid var(--sep);padding:0 14px;font:500 17px var(--f);background:#fff;color:var(--ink);box-sizing:border-box}
+.account-panel input:focus-visible,.account-panel select:focus-visible{outline:3px solid var(--red);outline-offset:1px}
+.account-panel form .btn{margin-top:10px}
+.account-panel form[hidden]{display:none}

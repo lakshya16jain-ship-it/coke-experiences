@@ -3,7 +3,7 @@
 import { randomBytes } from 'node:crypto';
 import { FieldValue } from 'firebase-admin/firestore';
 import { HttpError, db, requireUid, requireVerified } from './core.mjs';
-import { personalBalance, poolBalance, squadOf } from './squads.mjs';
+import { personalBalance, poolBalance, houseOf } from './houses.mjs';
 
 export const CATALOG = {
   'coke-bottle': { name: 'Free Coca-Cola, any 500 mL bottle', cost: 200 },
@@ -20,20 +20,20 @@ export async function redeemReward({ auth, data }) {
   if (!reward) throw new HttpError('invalid-argument', 'Choose a reward.');
 
   const store = db();
-  const squad = await squadOf(store, uid);
-  const wallet = squad ? store.doc(`squadPools/${squad}`) : store.doc(`openingAccounts/${uid}`);
+  const house = await houseOf(store, uid);
+  const wallet = house ? store.doc(`housePools/${house}`) : store.doc(`openingAccounts/${uid}`);
   const redemption = store.collection('redemptions').doc();
   return store.runTransaction(async transaction => {
     const current = await transaction.get(wallet);
-    const balance = squad ? poolBalance(current) : personalBalance(current);
+    const balance = house ? poolBalance(current) : personalBalance(current);
     if (balance < reward.cost) {
-      throw new HttpError('failed-precondition', `${squad ? 'Your house needs' : 'You need'} ${reward.cost - balance} more points.`);
+      throw new HttpError('failed-precondition', `${house ? 'Your house needs' : 'You need'} ${reward.cost - balance} more points.`);
     }
     const code = id === 'prize-entry' ? null : 'COKE-' + randomBytes(4).toString('hex').toUpperCase();
     const entry = id === 'prize-entry' ? { prizeEntries: FieldValue.increment(1) } : {};
-    transaction.set(wallet, squad ? { spent: FieldValue.increment(reward.cost), ...entry } : { spentPoints: FieldValue.increment(reward.cost), ...entry }, { merge: true });
-    transaction.create(redemption, { uid, squad, reward: id, name: reward.name, cost: reward.cost, code, createdAt: FieldValue.serverTimestamp() });
-    return { id: redemption.id, name: reward.name, code, balance: balance - reward.cost, squad };
+    transaction.set(wallet, house ? { spent: FieldValue.increment(reward.cost), ...entry } : { spentPoints: FieldValue.increment(reward.cost), ...entry }, { merge: true });
+    transaction.create(redemption, { uid, house, reward: id, name: reward.name, cost: reward.cost, code, createdAt: FieldValue.serverTimestamp() });
+    return { id: redemption.id, name: reward.name, code, balance: balance - reward.cost, house };
   });
 }
 

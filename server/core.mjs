@@ -42,7 +42,9 @@ export function requireUid(auth, message = 'Sign in first.') {
 }
 export function requireVerified(auth, message) {
   const uid = requireUid(auth);
-  if (auth.email_verified !== true) throw new HttpError('failed-precondition', message);
+  // Phone sign-in proves the number with an SMS code; email accounts must verify their address.
+  const viaPhone = auth.firebase?.sign_in_provider === 'phone' && typeof auth.phone_number === 'string';
+  if (!viaPhone && auth.email_verified !== true) throw new HttpError('failed-precondition', message);
   return uid;
 }
 

@@ -4,7 +4,7 @@
   "framework": null,
   "installCommand": "npm install --omit=dev --no-audit --no-fund",
   "functions": {
-    "api/[fn].js": { "maxDuration": 60 }
+    "api/[fn].js": { "maxDuration": 60, "includeFiles": "config/**" }
   },
   "headers": [
     { "source": "/(.*)", "headers": [ { "key": "Permissions-Policy", "value": "camera=(self), microphone=(self), geolocation=(self)" } ] }

@@ -1,4 +1,4 @@
-// Loads the demo data (sample players, posts, squad DESI26 and RSVPs) into Firestore.
+// Loads the demo data (sample players, posts, house DESI26 and RSVPs) into Firestore.
 // Needs a service account: Firebase console > Project settings > Service accounts > Generate new private key.
 // Run: GOOGLE_APPLICATION_CREDENTIALS=./service-account.json npm run seed
 import { initializeApp, applicationDefault } from 'firebase-admin/app';
@@ -25,9 +25,9 @@ for (const p of people) {
   b.set(db.doc(`profiles/${p.uid}`), { uid: p.uid, name: p.name, ts: now });
 }
 for (const { id, ...p } of posts) b.set(db.doc(`posts/${id}`), { ...p, city: 'Brampton', aud: 'all', sample: true });
-b.set(db.doc('squads/DESI26'), { code: 'DESI26', name: 'Brampton chai crew', owner: 'sample-priya', sample: true, ts: now });
+b.set(db.doc('houses/DESI26'), { code: 'DESI26', name: 'Brampton chai crew', owner: 'sample-priya', sample: true, ts: now });
 for (const p of people.slice(0, 2))
-  b.set(db.doc(`squadMembers/DESI26__${p.uid}`), { code: 'DESI26', uid: p.uid, demoName: p.name, nudge: true, hidePts: false, sample: true, ts: now });
+  b.set(db.doc(`houseMembers/DESI26__${p.uid}`), { code: 'DESI26', uid: p.uid, demoName: p.name, nudge: true, hidePts: false, sample: true, ts: now });
 for (const [eid, uid, name, inside] of [['e-cricket', 'sample-priya', 'Priya M.', true], ['e-skate', 'sample-priya', 'Priya M.', false], ['e-friendsgiving', 'sample-rohan', 'Rohan K.', false]])
   b.set(db.doc(`rsvps/${eid}__${uid}`), { eid, uid, demoName: name, in: inside, hidden: false, sample: true, ts: now });
 await b.commit();

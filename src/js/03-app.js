@@ -490,7 +490,17 @@ function setAccountGate(locked) {
   for (const view of scr.children) if (view !== gate && view.id !== 'toast') view.inert = locked;
 }
 
-function showAccountGate(message) {
+function phoneError(error) {
+  const code = String(error?.code || '');
+  if (code.includes('invalid-phone-number')) return 'That number doesn’t look right. Check it and try again.';
+  if (code.includes('invalid-verification-code')) return 'That code isn’t right. Check the text and try again.';
+  if (code.includes('code-expired')) return 'That code expired. Go back and send a new one.';
+  if (code.includes('too-many-requests') || code.includes('quota-exceeded')) return 'Too many tries. Wait a few minutes and try again.';
+  if (code.includes('operation-not-allowed') || code.includes('billing')) return 'Phone sign-up isn’t switched on for this app yet. Use email for now.';
+  return error?.message || 'Something went wrong. Try again.';
+}
+
+function showAccountGate(message, mode = 'phone') {
   setAccountGate(true);
   const gate = $('#onb');
   if (!CAP.user) {
@@ -498,8 +508,51 @@ function showAccountGate(message) {
     $('#accountRetry').onclick = () => location.reload();
     return;
   }
-  gate.innerHTML = `<section class="account-panel">
-    <strong class="account-brand">Coca-Cola Experiences</strong><h1>Start your Passport.</h1><p>Try a Canadian First each week. Create an account to save your stamps and points.</p>
+  const intro = `<strong class="account-brand">Coca-Cola Experiences</strong><h1>Your house. Your Firsts. A trip home.</h1><p>Sign up with your phone number, then join your roommates as a house.</p>`;
+  const pitch = `<div class="account-info"><strong>How it works</strong><p>A new Canadian First unlocks every Monday. Do it with your house, buy a Coca-Cola, and earn points toward rewards and a draw for a trip home to India.</p><a href="about.html">See how it works</a></div>`;
+  if (mode === 'phone') {
+    gate.innerHTML = `<section class="account-panel">${intro}
+      <form id="phoneStart">
+        <label for="signupPhone">Mobile number</label>
+        <input id="signupPhone" type="tel" inputmode="tel" required autocomplete="tel" placeholder="(416) 555-0123">
+        <button type="submit" class="btn">Text me a code</button>
+      </form>
+      <form id="phoneConfirm" hidden>
+        <label for="signupCode">6-digit code</label>
+        <input id="signupCode" inputmode="numeric" autocomplete="one-time-code" pattern="[0-9]{6}" maxlength="6" required>
+        <button type="submit" class="btn">Verify and continue</button>
+      </form>
+      <p id="startAccountStatus" role="status"></p>
+      <div id="recaptcha"></div>
+      <button type="button" class="btn ghost" id="useEmail">Use email instead</button>
+      ${pitch}</section>`;
+    FX.stagger(gate.querySelector('.account-panel').children, { y: 24, gap: .07, delay: .1 });
+    const status = $('#startAccountStatus');
+    $('#useEmail').onclick = () => showAccountGate(message, 'email');
+    $('#phoneStart').onsubmit = async event => {
+      event.preventDefault();
+      const button = event.submitter; button.disabled = true;
+      const raw = $('#signupPhone').value.replace(/[^\d+]/g, '');
+      const number = raw.startsWith('+') ? raw : raw.length === 10 ? '+1' + raw : raw.length === 11 && raw[0] === '1' ? '+' + raw : '';
+      if (!number) { status.textContent = 'Enter a 10-digit Canadian number, or start with + for another country.'; button.disabled = false; return; }
+      status.textContent = 'Sending your code…';
+      try {
+        await CAP.user.phoneStart(number);
+        $('#phoneStart').hidden = true; $('#phoneConfirm').hidden = false;
+        status.textContent = 'We texted a code to ' + number + '.';
+        $('#signupCode').focus();
+      } catch (error) { status.textContent = phoneError(error); button.disabled = false; }
+    };
+    $('#phoneConfirm').onsubmit = async event => {
+      event.preventDefault();
+      const button = event.submitter; button.disabled = true;
+      status.textContent = 'Checking the code…';
+      try { await CAP.user.phoneConfirm($('#signupCode').value.trim()); location.reload(); }
+      catch (error) { status.textContent = phoneError(error); button.disabled = false; }
+    };
+    return;
+  }
+  gate.innerHTML = `<section class="account-panel">${intro}
     <form id="startAccount">
       <label for="signupEmail">Email</label>
       <input id="signupEmail" type="email" required autocomplete="email">
@@ -509,13 +562,10 @@ function showAccountGate(message) {
       <button type="submit" class="btn ghost" value="signin">Sign in</button>
       <p id="startAccountStatus" role="status"></p>
     </form>
-    <div class="account-info">
-      <strong>Open a Coke with DrinkNN</strong>
-      <p>Show the label and seal, then open it on camera. A verified opening earns 10 points when campaign rewards are active.</p>
-      <a href="about.html#drinknn">See how DrinkNN works</a>
-    </div>
-  </section>`;
+    <button type="button" class="btn ghost" id="usePhone">Use my phone number instead</button>
+    ${pitch}</section>`;
   FX.stagger(gate.querySelector('.account-panel').children, { y: 24, gap: .07, delay: .1 });
+  $('#usePhone').onclick = () => showAccountGate(message, 'phone');
   $('#startAccount').onsubmit = async event => {
     event.preventDefault();
     const form = event.currentTarget;
@@ -596,7 +646,7 @@ function showSelfieIntro(check) {
   const featured = check.week === CAP.activeWeek;
   view(`<div style="padding:18px;width:100%"><b style="font:700 22px var(--f)">Take a selfie doing it</b>
     <p>Show yourself and the First in one shot: ${esc(evidenceForWeek(check.week))}.</p>
-    <p><b>+${expectedPoints(check.week)} pts</b> ${featured ? '(2× because it’s this week’s First)' : '· do it in its own week next time for 2×'}. Streak and squad bonuses are added on top.</p>
+    <p><b>+${expectedPoints(check.week)} pts</b> ${featured ? '(2× because it’s this week’s First)' : '· do it in its own week next time for 2×'}. Streak and house bonuses are added on top.</p>
     <p class="note">Your photo is sent to our verification service and checked by Google Gemini. Screenshots and saved pictures are rejected.</p>
     <label class="row" style="gap:10px;margin-top:14px"><input type="checkbox" id="selfieKeep" ${check.keep ? 'checked' : ''}> <span>Save it to my Memories for my year recap. Only you can see it.</span></label></div>`);
   $('#selfieKeep').onchange = event => { check.keep = event.target.checked; S.keepMem = check.keep; save(); };
@@ -669,7 +719,7 @@ async function submitSelfie(check) {
     else URL.revokeObjectURL(check.photoUrl);
     renderPages();
     const b = data.breakdown;
-    const bonus = b ? [b.featured ? '2× this week' : '', b.streak > 1 ? b.streak + '-week streak ×' + b.streakMultiplier.toFixed(1) : '', b.squadmates ? 'squad ×' + b.squadMultiplier : ''].filter(Boolean).join(', ') : '';
+    const bonus = b ? [b.featured ? '2× this week' : '', b.streak > 1 ? b.streak + '-week streak ×' + b.streakMultiplier.toFixed(1) : '', b.housemates ? 'house ×' + b.houseMultiplier : ''].filter(Boolean).join(', ') : '';
     status.textContent = `First verified. Your Passport is stamped${data.points ? ' and +' + data.points + ' pts added' : ''}${bonus ? ' (' + bonus + ')' : ''}.` +
       (check.keep && data.saved === false ? ' The photo couldn’t be saved to Memories.' : '');
     acts('<button class="btn" id="weeklyDone">See my stamp</button>');
@@ -868,7 +918,7 @@ async function saveOrShare(blob, filename, title) {
   toast('Recap downloaded');
 }
 
-const CLOUD_PREFS = ['aiOk','board','coarse','family','share','squadOnly','sqPts','nudgeOk','rsvpVis','liveVis'];
+const CLOUD_PREFS = ['aiOk','board','coarse','family','share','houseOnly','sqPts','nudgeOk','rsvpVis','liveVis'];
 let prefsTimer;
 function saveCloudPreferences(){
   if (!CAP.fn || !CAP.me || !CAP.db) return;
@@ -882,13 +932,13 @@ function saveCloudPreferences(){
 // In a house, the balance shown and spent is the shared pool; otherwise it's the user's own points.
 let poolUnsub=null,poolFor=null;
 function watchPool(){
- const code=S.squad||'';if(poolFor===code)return;poolFor=code;
+ const code=S.house||'';if(poolFor===code)return;poolFor=code;
  if(poolUnsub){poolUnsub();poolUnsub=null}CAP.pool=null;
- if(code&&CAP.db)poolUnsub=CAP.db.doc('squadPools/'+code).onSnapshot(d=>{CAP.pool=d.exists?d.data():{earned:0,spent:0,contributions:{}};updateBalance();renderFeed()},()=>{});
+ if(code&&CAP.db)poolUnsub=CAP.db.doc('housePools/'+code).onSnapshot(d=>{CAP.pool=d.exists?d.data():{earned:0,spent:0,contributions:{}};updateBalance();renderFeed()},()=>{});
  updateBalance()}
 function updateBalance(){
  const before=CAP.verifiedBalance;
- const pool=S.squad?CAP.pool:null;
+ const pool=S.house?CAP.pool:null;
  CAP.verifiedBalance=pool?(pool.earned??0)-(pool.spent??0):(CAP.personal??0);
  CAP.prizeEntries=pool?(pool.prizeEntries??0):(CAP.personalEntries??0);
  renderHouseCard();hud();if(before!=null&&CAP.verifiedBalance>before)FX.fizz($('#houseCard'));if($('#pg-rewards'))renderCloudRewards()}
@@ -1047,7 +1097,7 @@ async function postToFeed(f,caption){
  const b=$('#post');if(!CAP.db||!CAP.me){toast('Sign in on claude.ai to post to the shared Feed');return}
  b.disabled=true;b.textContent='Posting…';
  let img=null;if(CAP.assets&&f.photo){try{const a=await CAP.assets.upload(await shrink(f.photo,1080,.82));img=a.id}catch(e){}}
- try{await CAP.db.collection(S.squadOnly&&S.squad?'squads/'+S.squad+'/posts':'posts').add({uid:CAP.me,aud:S.squadOnly&&S.squad?'squad':'all',sq:S.squadOnly&&S.squad?S.squad:'',week:S.week,title:f.p.name,caption:String(caption).slice(0,160),img,city:'Brampton',ts:Date.now()});
+ try{await CAP.db.collection(S.houseOnly&&S.house?'houses/'+S.house+'/posts':'posts').add({uid:CAP.me,aud:S.houseOnly&&S.house?'house':'all',sq:S.houseOnly&&S.house?S.house:'',week:S.week,title:f.p.name,caption:String(caption).slice(0,160),img,city:'Brampton',ts:Date.now()});
   b.textContent='Posted';toast(img?'Posted to the Feed':'Posted (photo couldn’t upload from this view)');setTimeout(()=>{$('#flowX').click();tab('feed')},700)}
  catch(e){b.disabled=false;b.textContent='Post to Feed';toast(e&&e.code==='invalid_argument'?'You need Contributor access to post':'Couldn’t post. Try again')}}
 async function storyCard(f,caption){
@@ -1063,17 +1113,17 @@ async function storyCard(f,caption){
  if(CAP.dl){try{await CAP.dl.save({filename:`week-${S.week}-story.png`,data:blob});toast('Story image saved');return}catch(e){}}
  const url=URL.createObjectURL(blob);sheet(`<span class="tag">Story card</span><h3 id="shT">Your Week ${S.week} story</h3><img src="${url}" alt="Story card" style="width:60%;display:block;margin:10px auto;border-radius:14px"><p class="sub" style="text-align:center">Saving isn’t available in this view. Long-press or right-click the image to save it.</p><button class="btn" id="later">Done</button>`);$('#later').onclick=closeSheet}
 
-const FEED={posts:[],pub:[],sqp:[],cheers:[],comments:[],players:[],mode:'squad',status:'loading'};
+const FEED={posts:[],pub:[],sqp:[],cheers:[],comments:[],players:[],mode:'house',status:'loading'};
 let sqUnsub=null,sqSubFor='';
 function mergePosts(){FEED.posts=[...FEED.pub,...FEED.sqp].sort((a,b)=>(+b.ts||0)-(+a.ts||0))}
-function subSquadPosts(){const db=CAP.db;if(!db||sqSubFor===(S.squad||''))return;sqSubFor=S.squad||'';if(sqUnsub){try{sqUnsub()}catch(e){}sqUnsub=null}FEED.sqp=[];mergePosts();
- if(!S.squad)return;const code=S.squad;
- sqUnsub=db.collection('squads/'+code+'/posts').orderBy('ts','desc').limit(60).onSnapshot(q=>{FEED.sqp=q.docs.map(d=>({id:d.id,_path:'squads/'+code+'/posts/'+d.id,...d.data()}));mergePosts();renderFeed()},()=>{})}
+function subHousePosts(){const db=CAP.db;if(!db||sqSubFor===(S.house||''))return;sqSubFor=S.house||'';if(sqUnsub){try{sqUnsub()}catch(e){}sqUnsub=null}FEED.sqp=[];mergePosts();
+ if(!S.house)return;const code=S.house;
+ sqUnsub=db.collection('houses/'+code+'/posts').orderBy('ts','desc').limit(60).onSnapshot(q=>{FEED.sqp=q.docs.map(d=>({id:d.id,_path:'houses/'+code+'/posts/'+d.id,...d.data()}));mergePosts();renderFeed()},()=>{})}
 function subscribeFeed(){
  const db=CAP.db;if(!db){FEED.status='off';renderFeed();return}
  const tm=setTimeout(()=>{if(FEED.status==='loading'){FEED.status='slow';renderFeed()}},10000);
  const on=(q,k)=>q.onSnapshot(s=>{clearTimeout(tm);FEED[k]=s.docs.map(d=>({id:d.id,...d.data()}));if(k==='pub')mergePosts();FEED.status='ok';renderFeed()},()=>{clearTimeout(tm);FEED.status='err';renderFeed()});
- on(db.collection('posts').orderBy('ts','desc').limit(60),'pub');subSquadPosts();
+ on(db.collection('posts').orderBy('ts','desc').limit(60),'pub');subHousePosts();
  on(db.collection('cheers').limit(1000),'cheers');
  on(db.collection('comments').orderBy('ts','asc').limit(500),'comments');
  on(db.collection('players').orderBy('pts','desc').limit(25),'players')}
@@ -1083,15 +1133,15 @@ const nameOf=o=>o.demoName||NAMES[o.uid]||(o.uid===CAP.me?'You':'Newcomer');
 const initials=n=>n.split(/\s+/).map(w=>w[0]||'').join('').slice(0,2).toUpperCase();
 function renderFeed(){renderHouseCard();
  const pg=$('#pg-feed');if(!pg)return;
- const who0=FEED.who||'all';let h=`<header class="ph"><h2>${FEED.mode==='lb'?'House ranks':FEED.mode==='posts'?'Firsts feed':esc((S.squad&&squadOf(S.squad)?.name)||'Your house')}</h2><p>${FEED.mode==='lb'?'Houses ranked on total points this season':FEED.mode==='posts'?'What houses around you did this week':'Everyone you live with, one points pot'}</p><div class="seg" role="group" aria-label="House view"><button data-m="squad" aria-pressed="${FEED.mode==='squad'}">House</button><button data-m="lb" aria-pressed="${FEED.mode==='lb'}">Ranks</button><button data-m="posts" data-who="all" aria-pressed="${FEED.mode==='posts'&&who0==='all'}">Everyone</button><button data-m="posts" data-who="fr" aria-pressed="${FEED.mode==='posts'&&who0==='fr'}">Friends</button></div></header>`;
- if(FEED.mode==='squad'){pg.innerHTML=h+squadHTML();pg.querySelectorAll('[data-m]').forEach(b=>b.onclick=()=>{FEED.mode=b.dataset.m;if(b.dataset.who)FEED.who=b.dataset.who;renderFeed()});wireSquad(pg);names(SOC.members.map(m=>m.uid));return}
+ const who0=FEED.who||'all';let h=`<header class="ph"><h2>${FEED.mode==='lb'?(FEED.rankScope==='me'?'Personal ranks':'House ranks'):FEED.mode==='posts'?'Firsts feed':esc((S.house&&houseOf(S.house)?.name)||'Your house')}</h2><p>${FEED.mode==='lb'?(FEED.rankScope==='me'?'Players ranked on points earned this season':'House vs House, on total points this season'):FEED.mode==='posts'?'What houses around you did this week':'Everyone you live with, one points pot'}</p><div class="seg" role="group" aria-label="House view"><button data-m="house" aria-pressed="${FEED.mode==='house'}">House</button><button data-m="lb" aria-pressed="${FEED.mode==='lb'}">Ranks</button><button data-m="posts" data-who="all" aria-pressed="${FEED.mode==='posts'&&who0==='all'}">Everyone</button><button data-m="posts" data-who="fr" aria-pressed="${FEED.mode==='posts'&&who0==='fr'}">Friends</button></div></header>`;
+ if(FEED.mode==='house'){pg.innerHTML=h+houseHTML();pg.querySelectorAll('[data-m]').forEach(b=>b.onclick=()=>{FEED.mode=b.dataset.m;if(b.dataset.who)FEED.who=b.dataset.who;renderFeed()});wireHouse(pg);names(SOC.members.map(m=>m.uid));return}
  if(FEED.status==='off')h+=`<div class="empty">The shared Feed needs you signed in on claude.ai. Your own check-ins still work.</div>`;
  else if(FEED.status==='err')h+=`<div class="empty">The Feed can’t be reached right now.</div>`;
  else if(FEED.mode==='posts'){
   if(FEED.status==='slow')h+=`<div class="empty">Still loading the Feed…</div>`;
   const FS=friendSet(),who=FEED.who||'all';
-  const VIS=FEED.posts.filter(p=>p.aud!=='squad'||p.uid===CAP.me||(p.sq&&p.sq===S.squad));const PL=who==='fr'?VIS.filter(p=>FS.has(p.uid)):VIS;
-  if(!PL.length&&FEED.status==='ok')h+=who==='fr'?`<div class="empty">No posts from friends yet. Tap Add friend on someone’s post, or start a squad.</div>`:`<div class="empty">No posts yet. Finish this week’s First and be the first to post.</div>`;
+  const VIS=FEED.posts.filter(p=>p.aud!=='house'||p.uid===CAP.me||(p.sq&&p.sq===S.house));const PL=who==='fr'?VIS.filter(p=>FS.has(p.uid)):VIS;
+  if(!PL.length&&FEED.status==='ok')h+=who==='fr'?`<div class="empty">No posts from friends yet. Tap Add friend on someone’s post, or start a house.</div>`:`<div class="empty">No posts yet. Finish this week’s First and be the first to post.</div>`;
   for(const p of PL){const n=nameOf(p),ch=FEED.cheers.filter(c=>c.pid===p.id),mine=ch.some(c=>c.uid===CAP.me),cm=FEED.comments.filter(c=>c.pid===p.id);
    h+=`<article class="post"><div class="hd"><span class="av">${esc(initials(n))}</span><div><b>${esc(n)}</b><small>${esc(p.city||'')}, ${esc(ago(+p.ts||0))}</small></div><span class="sp"></span>${p.uid&&p.uid!==CAP.me?`<button class="fr" data-fr="${esc(p.uid)}" aria-pressed="${(S.friends||[]).includes(p.uid)}">${(S.friends||[]).includes(p.uid)?'Friends':'Add friend'}</button>`:''}<span class="wkchip" title="${esc(p.title)}">Week ${esc(p.week)}</span></div>${imgSrc(p.img)?`<img src="${esc(imgSrc(p.img))}" alt="${esc(n)}’s photo: ${esc(p.title)}" loading="lazy">`:''}<div class="cap">${esc(p.caption)}${p.sample?'<div class="sample">Sample post</div>':''}</div><div class="ft"><button data-ch="${esc(p.id)}" aria-pressed="${mine}">${mine?ICON.cheersOn:ICON.cheers}${ch.length} Cheers</button><button data-cm="${esc(p.id)}">${ICON.cmt}${cm.length}</button></div></article>`}}
  else{h+=houseRanksHTML()}
@@ -1100,7 +1150,8 @@ function renderFeed(){renderHouseCard();
  pg.querySelectorAll('[data-fr]').forEach(b=>b.onclick=()=>toggleFriend(b.dataset.fr));
  pg.querySelectorAll('[data-ch]').forEach(b=>b.onclick=()=>cheer(b.dataset.ch));
  pg.querySelectorAll('[data-cm]').forEach(b=>b.onclick=()=>comments(b.dataset.cm));
- const iv=$('#inv');if(iv)iv.onclick=()=>S.squad?inviteHousemates():(houseAsked=false,maybeAskForHouse());
+ pg.querySelectorAll('[data-scope]').forEach(b=>b.onclick=()=>{FEED.rankScope=b.dataset.scope;renderFeed()});
+ const iv=$('#inv');if(iv)iv.onclick=()=>S.house?inviteHousemates():(houseAsked=false,maybeAskForHouse());
  names([...FEED.posts,...FEED.players,...FEED.comments].map(o=>o.uid))}
 async function cheer(pid){if(!CAP.db||!CAP.me)return toast('Sign in to cheer');const id=(pid+'__'+CAP.me).replace(/[^A-Za-z0-9_\-.~:@+]/g,'_');const ex=FEED.cheers.some(c=>c.pid===pid&&c.uid===CAP.me);
  try{ex?await CAP.db.doc('cheers/'+id).delete():await CAP.db.doc('cheers/'+id).set({pid,uid:CAP.me,ts:Date.now()})}catch(e){toast('You need Contributor access to cheer')}}
@@ -1109,7 +1160,7 @@ function comments(pid){const list=()=>FEED.comments.filter(c=>c.pid===pid);
  sheet(`<span class="tag">Comments</span><h3 id="shT">Say something nice</h3><div id="cl"></div><form class="inrow" id="cf"><input id="ci" maxlength="200" placeholder="Welcome to Canada!" aria-label="Comment"><button class="btn sm" type="submit">Send</button></form>`);draw();
  $('#cf').onsubmit=async e=>{e.preventDefault();const t=$('#ci').value.trim();if(!t)return;if(!CAP.db||!CAP.me)return toast('Sign in to comment');
   try{await CAP.db.collection('comments').add({pid,uid:CAP.me,text:t.slice(0,200),ts:Date.now()});$('#ci').value='';setTimeout(draw,300)}catch(err){toast('You need Contributor access to comment')}}}
-let syncT=null,lastSync='';function syncPlayer(){subSquadPosts();if(!CAP.db||!CAP.me)return;clearTimeout(syncT);syncT=setTimeout(()=>{const ref=CAP.db.doc('players/'+CAP.me);const key=S.board?S.pts+'/'+S.done+'/'+(S.weekDone?S.week:0)+'/'+S.streak:'off';if(key===lastSync)return;lastSync=key;(S.board?ref.set({uid:CAP.me,pts:S.pts,done:S.done,wk:S.weekDone?S.week:0,streak:S.streak,city:'Brampton',ts:Date.now()}):ref.delete()).catch(()=>{})},800)}
+let syncT=null,lastSync='';function syncPlayer(){subHousePosts();if(!CAP.db||!CAP.me)return;clearTimeout(syncT);syncT=setTimeout(()=>{const ref=CAP.db.doc('players/'+CAP.me);const key=S.board?S.pts+'/'+S.done+'/'+(S.weekDone?S.week:0)+'/'+S.streak:'off';if(key===lastSync)return;lastSync=key;(S.board?ref.set({uid:CAP.me,pts:S.pts,done:S.done,wk:S.weekDone?S.week:0,streak:S.streak,city:'Brampton',ts:Date.now()}):ref.delete()).catch(()=>{})},800)}
 
 // ---------- pages ----------
 function renderPages(){
@@ -1134,12 +1185,12 @@ function renderPages(){
 function houseContribHTML(){const c=CAP.pool?.contributions||{},rows=Object.entries(c).filter(([,v])=>v>0).sort((a,b)=>b[1]-a[1]);if(!rows.length)return '<div class="card"><b>Who put in what</b><p style="margin:4px 0;color:var(--mute)">Nothing yet. Every verified First and Coke from anyone in the house lands here.</p></div>';const top=rows[0][1];return '<div class="card"><b>Who put in what</b>'+rows.map(([uid,v])=>{const nm=uid===CAP.me?'You':nameOf({uid});return '<div class="rw"><span class="av">'+esc(initials(uid===CAP.me?(NAMES[CAP.me]||'You'):nm))+'</span><div style="flex:1"><b>'+esc(nm)+'</b><div class="bar" style="margin:4px 0 0"><i style="width:'+Math.max(4,v/top*100)+'%"></i></div></div><span class="cost">'+esc(fmt(v))+'</span></div>'}).join('')+'</div>'}
 function renderCloudRewards(){
  const bal=CAP.verifiedBalance??0,items=REWARDS.filter(r=>r.id!=='prize-entry'),now=items.filter(r=>r.cost<=bal),later=items.filter(r=>r.cost>bal);
- const house=S.squad?esc(squadOf(S.squad)?.name||'your house'):'';
+ const house=S.house?esc(houseOf(S.house)?.name||'your house'):'';
  const row=(r,can)=>`<div class="rw"><div style="flex:1"><b>${esc(r.name)}</b><small>${can?esc(r.where):fmt(r.cost-bal)+' pts to go'}</small></div><button class="btn sm" data-redeem="${r.id}" ${can?'':'disabled'}>${can?'Get it · ':''}${fmt(r.cost)}</button></div>`;
- $('#pg-rewards').innerHTML=`<header class="ph"><h2>Spend the pot</h2><p>${S.squad?`<span id="verifiedBalance">${fmt(bal)}</span> pts in ${house}’s pot. Anyone in the house can spend it.`:`<span id="verifiedBalance">${fmt(bal)}</span> pts. Join your house to pool them.`}</p></header>
- <div class="card rw-lead"><b>${now.length?(S.squad?'Your house can get now':'You can get now'):'Nothing unlocked yet'}</b>${now.length?now.map(r=>row(r,true)).join(''):`<p style="margin:0;color:var(--sec)">${later.length?fmt(later[0].cost-bal)+' pts to '+esc(later[0].short)+'. Every First and every Coke counts.':''}</p>`}</div>
+ $('#pg-rewards').innerHTML=`<header class="ph"><h2>Spend the pot</h2><p>${S.house?`<span id="verifiedBalance">${fmt(bal)}</span> pts in ${house}’s pot. Anyone in the house can spend it.`:`<span id="verifiedBalance">${fmt(bal)}</span> pts. Join your house to pool them.`}</p></header>
+ <div class="card rw-lead"><b>${now.length?(S.house?'Your house can get now':'You can get now'):'Nothing unlocked yet'}</b>${now.length?now.map(r=>row(r,true)).join(''):`<p style="margin:0;color:var(--sec)">${later.length?fmt(later[0].cost-bal)+' pts to '+esc(later[0].short)+'. Every First and every Coke counts.':''}</p>`}</div>
  ${later.length?`<div class="card"><b>Coming up</b>${later.map(r=>row(r,false)).join('')}</div>`:''}
- ${S.squad?houseContribHTML():'<div class="card"><b>Pool points with your house</b><p style="margin:4px 0 10px;color:var(--sec)">Join or start your house to put everyone’s points in one pot.</p><button class="btn" id="rwHouse">Set up my house</button></div>'}
+ ${S.house?houseContribHTML():'<div class="card"><b>Pool points with your house</b><p style="margin:4px 0 10px;color:var(--sec)">Join or start your house to put everyone’s points in one pot.</p><button class="btn" id="rwHouse">Set up my house</button></div>'}
  <div class="prize"><h3>A trip home</h3><span class="when">Grand prize, drawn at Week 52</span><p>Return flights and spending money (prize details to be confirmed with Coca-Cola). Each 1,500 pts buys one entry.</p><div class="row" style="margin-top:14px"><b>${CAP.prizeEntries??0} ${(CAP.prizeEntries??0)===1?'entry':'entries'}</b><span class="sp"></span><button class="btn sm" data-redeem="prize-entry" ${bal<1500?'disabled':''}>Enter for 1,500 pts</button></div><small class="fine">No purchase necessary: free entry by mail. Skill-testing question required. Open to residents of Canada 18+.</small></div>
  <div class="card"><b>How to earn</b>${[['Open a Coke with DrinkNN','+10 per drink'],['Weekly First selfie','+50 to +200'],['Do it in its own week','2×'],['Weekly streak','+10% a week, up to +50%'],['Same First as housemates','×1.25, ×1.5 for 2+'],['Staffed event check-in','+50']].map(r=>`<div class="rw"><span>${r[0]}</span><span class="cost">${r[1]}</span></div>`).join('')}</div>
  ${CAP.redemptions?.length?`<div class="card"><b>Your rewards</b>${CAP.redemptions.map(r=>`<div class="rw"><span>${esc(r.name)}<br><small>${r.code?'Code '+esc(r.code):'Entered in the draw'}</small></span>${r.code?`<button class="btn sm ghost" data-code="${esc(r.id)}">Show</button>`:''}</div>`).join('')}</div>`:''}`;
@@ -1172,7 +1223,7 @@ async function showRewardCode(r){
  try{if(!window.qrcode)await loadScript('https://cdn.jsdelivr.net/npm/qrcode-generator@1.4.4/qrcode.js');const qr=window.qrcode(0,'M');qr.addData(r.code);qr.make();const t=$('#rewardQR');if(t)t.innerHTML=qr.createImgTag(5,8,'Reward code QR')}catch(e){}}
 function renderPagesRest(){
  $('#pg-me').innerHTML=`<header class="ph"><h2>${esc(CAP.me&&NAMES[CAP.me]||'Aarav S.')}</h2><p>From Delhi, in Brampton since August</p></header>
- <div class="card"><b>Verified newcomer</b>${CAP.user&&CAP.user.provider==='firebase'&&CAP.user.isAnon()?'<div class="rw"><span>Save your account<br><small>Sign in with Google so your points and squad follow you to a new phone</small></span><button class="btn sm" id="gSign">Sign in</button></div>':''}<div class="rw"><span>Email</span><span class="cost ok">Verified</span></div><div class="rw"><span>Phone (2-step code)</span><span class="cost ok">Verified</span></div><div class="rw"><span>Arrived in Canada</span><span class="cost">Within 12 months</span></div><small style="color:var(--mute)">We never ask for your permit or PR documents.</small></div>
+ <div class="card"><b>Verified newcomer</b>${CAP.user&&CAP.user.provider==='firebase'&&CAP.user.isAnon()?'<div class="rw"><span>Save your account<br><small>Sign in with Google so your points and house follow you to a new phone</small></span><button class="btn sm" id="gSign">Sign in</button></div>':''}<div class="rw"><span>Email</span><span class="cost ok">Verified</span></div><div class="rw"><span>Phone (2-step code)</span><span class="cost ok">Verified</span></div><div class="rw"><span>Arrived in Canada</span><span class="cost">Within 12 months</span></div><small style="color:var(--mute)">We never ask for your permit or PR documents.</small></div>
  ${window.Capacitor?.isNativePlatform?.()?'':'<div class="card"><b>Get the app</b><div class="rw"><span>Android<br><small>Download and install the APK</small></span><a class="btn sm" href="https://github.com/lakshya16jain-ship-it/coke-experiences/releases/download/android-latest/coca-cola-experiences.apk">Download</a></div><div class="rw"><span>iPhone<br><small>In Safari, tap Share, then Add to Home Screen</small></span></div></div>'}
  <div class="card"><a href="about.html">About Coca-Cola Experiences</a>${CAP.fn?'<button class="btn sm ghost" id="accountButton">Account</button>':''}</div><div class="card"><b>Open a Coke for 10 points</b><button class="btn" id="drinkOpening" style="margin-top:10px">Start an opening check</button></div>
  <div class="card"><b>DrinkNN: how we verify</b><div class="rw"><span>Opening sound<br><small>Listens for an opening sound during live capture</small></span></div><div class="rw"><span>Our CNN<br><small>Shows live feedback when a Coke package is detected</small></span></div><div class="rw"><span>Seal verification<br><small>Checks the same package before and after opening</small></span></div><div class="rw"><span>Risk score<br><small>Phone, timing and account signals; 30+ goes to a person, 60+ is rejected</small></span></div>
@@ -1181,10 +1232,10 @@ function renderPagesRest(){
  <div class="card"><b>Privacy controls</b>
   ${[['share','Add my check-ins to hot spots','Grouped and anonymous, shown only where 10+ people checked in'],['aiOk','Let Claude check my photos','Off: a person reviews them instead'],['board','Show me on the leaderboard','Off: your points stay private'],['coarse','Approximate location only','Experiences show your neighbourhood, not your exact spot'],['family','Let family see my Passport','Only through links you share']].map(t=>`<div class="rw"><span>${t[1]}<br><small>${t[2]}</small></span><button class="toggle" role="switch" data-pv="${t[0]}" aria-checked="${!!S[t[0]]}" aria-label="${t[1]}"></button></div>`).join('')}
   <div class="rw"><span>Save verified selfies to my Memories<br><small>Off: selfies are deleted after verification. Only you can see your Memories</small></span><button class="toggle" role="switch" data-pv="keepMem" aria-checked="${S.keepMem!==false}" aria-label="Save verified selfies to my Memories"></button></div></div>
- <div class="card"><b>Squads, friends and events</b>
-  ${[['squadOnly','Share my posts with my squad only','Off: anyone in the app sees your posts'],['sqPts','Show my points to my squad','Off: your squad sees only whether you finished the week'],['nudgeOk','Let my squad nudge me','Off: the Nudge button is hidden for you'],['rsvpVis','Show my RSVPs to my squad','Off: you still count in the total, but your name is hidden'],['liveVis','Count me in live attendance','Off: your door check-in isn’t added to the live map count']].map(t=>`<div class="rw"><span>${t[1]}<br><small>${t[2]}</small></span><button class="toggle" role="switch" data-pv="${t[0]}" aria-checked="${!!S[t[0]]}" aria-label="${t[1]}"></button></div>`).join('')}
+ <div class="card"><b>Houses, friends and events</b>
+  ${[['houseOnly','Share my posts with my house only','Off: anyone in the app sees your posts'],['sqPts','Show my points to my house','Off: your house sees only whether you finished the week'],['nudgeOk','Let my house nudge me','Off: the Nudge button is hidden for you'],['rsvpVis','Show my RSVPs to my house','Off: you still count in the total, but your name is hidden'],['liveVis','Count me in live attendance','Off: your door check-in isn’t added to the live map count']].map(t=>`<div class="rw"><span>${t[1]}<br><small>${t[2]}</small></span><button class="toggle" role="switch" data-pv="${t[0]}" aria-checked="${!!S[t[0]]}" aria-label="${t[1]}"></button></div>`).join('')}
   <div class="rw"><span>Friends<br><small>${(S.friends||[]).length?esc((S.friends||[]).length+' people. Only you can see this list'):'Add friends from their posts. Only you can see your list'}</small></span>${(S.friends||[]).length?'<button class="btn sm ghost" id="clrFr">Clear</button>':''}</div>
-  <div class="rw"><span>Squad<br><small>${S.squad?'You’re in squad '+esc(S.squad):'Not in a squad'}</small></span>${S.squad?'<button class="btn sm ghost" id="pvLeave">Leave</button>':''}</div></div>
+  <div class="rw"><span>House<br><small>${S.house?'You’re in house '+esc(S.house):'Not in a house'}</small></span>${S.house?'<button class="btn sm ghost" id="pvLeave">Leave</button>':''}</div></div>
  <div class="card"><b>Your data</b><p style="margin:4px 0 10px;color:var(--mute);font-size:14px">We keep: points, stamps, posts you choose to share, selfies you save to Memories, and photo fingerprints that stop reuse. We never ask for immigration documents and never sell data. Canadian privacy law (PIPEDA) gives you access and deletion rights.</p><button class="btn ghost" id="dlData">Download my data</button><button class="btn ghost" id="delData" style="margin-top:10px;color:#A80014">Delete my posts and account data</button></div>
  <button class="btn ghost" id="reset">Reset demo</button><p style="color:var(--mute);font-size:13px;text-align:center">BU111 Live Case #6 prototype. Not affiliated with The Coca-Cola Company</p>`;
  const accountButton=$('#accountButton');if(accountButton)accountButton.onclick=openAccount;
@@ -1197,7 +1248,7 @@ function renderPagesRest(){
   staffTickets.onclick=openStaffTickets;
   CAP.user.canEdit().then(allowed=>{staffTickets.hidden=!allowed;}).catch(()=>{});
  }
- const cf=$('#clrFr');if(cf)cf.onclick=()=>{S.friends=[];save();renderPages();renderFeed();toast('Friends list cleared')};const pl=$('#pvLeave');if(pl)pl.onclick=()=>{leaveSquad();renderPages()};
+ const cf=$('#clrFr');if(cf)cf.onclick=()=>{S.friends=[];save();renderPages();renderFeed();toast('Friends list cleared')};const pl=$('#pvLeave');if(pl)pl.onclick=()=>{leaveHouse();renderPages()};
  document.querySelectorAll('[data-pv]').forEach(b=>b.onclick=()=>{const k=b.dataset.pv;S[k]=!S[k];save();renderPages();syncSocialPrivacy(k);toast(b.getAttribute('aria-label')+(S[k]?': on':': off'))});
  $('#dlData').onclick=exportData;$('#delData').onclick=confirmDelete;
  $('#reset').onclick=()=>{try{localStorage.removeItem('cce2')}catch(e){}S={...DEF,spots:[],receipts:[],myPosts:[]};AV.x=1010;AV.y=1300;cam={x:AV.x,y:AV.y+80};hud();syncHeat();renderPages();tab('map');onboard();toast('Demo reset')};
@@ -1211,16 +1262,16 @@ function redeem(name){
 
 async function exportData(){
  const mine=CAP.me?{posts:FEED.posts.filter(p=>p.uid===CAP.me),comments:FEED.comments.filter(c=>c.uid===CAP.me),cheers:FEED.cheers.filter(c=>c.uid===CAP.me)}:{};
- const data=JSON.stringify({exported:new Date().toISOString(),profile:{city:'Brampton'},points:S.pts,firsts_done:S.done,streak:S.streak,draw_entries:S.entries,settings:{hot_spots:S.share,ai_photo_checks:S.aiOk,leaderboard:S.board,approximate_location:S.coarse,family_view:S.family},receipt_fingerprints:S.receipts,squad:S.squad||null,friends:S.friends||[],event_rsvps:S.rsvp||[],event_checkins:S.doorIn||[],memories:sortedMemories().map(item=>({week:item.week,title:item.title,saved:item.takenAt?new Date(item.takenAt).toISOString():null})),social_privacy:{posts_squad_only:S.squadOnly,points_to_squad:S.sqPts,allow_nudges:S.nudgeOk,rsvps_to_squad:S.rsvpVis,count_in_live_attendance:S.liveVis},...mine},null,2);
+ const data=JSON.stringify({exported:new Date().toISOString(),profile:{city:'Brampton'},points:S.pts,firsts_done:S.done,streak:S.streak,draw_entries:S.entries,settings:{hot_spots:S.share,ai_photo_checks:S.aiOk,leaderboard:S.board,approximate_location:S.coarse,family_view:S.family},receipt_fingerprints:S.receipts,house:S.house||null,friends:S.friends||[],event_rsvps:S.rsvp||[],event_checkins:S.doorIn||[],memories:sortedMemories().map(item=>({week:item.week,title:item.title,saved:item.takenAt?new Date(item.takenAt).toISOString():null})),social_privacy:{posts_house_only:S.houseOnly,points_to_house:S.sqPts,allow_nudges:S.nudgeOk,rsvps_to_house:S.rsvpVis,count_in_live_attendance:S.liveVis},...mine},null,2);
  const blob=new Blob([data],{type:'application/json'});
  if(CAP.dl){try{await CAP.dl.save({filename:'my-coca-cola-experiences-data.json',data:blob});toast('Your data was saved');return}catch(e){}}
  sheet(`<span class="tag">Your data</span><h3 id="shT">Everything we hold about you</h3><pre style="max-height:300px;overflow:auto;background:var(--mist);border-radius:12px;padding:12px;font-size:12px">${esc(data)}</pre><button class="btn" id="cp">Copy</button>`);
  $('#cp').onclick=()=>navigator.clipboard?.writeText(data).then(()=>toast('Copied'),()=>toast('Copy blocked in this view'))}
 function confirmDelete(){
- sheet(`<span class="tag">Delete</span><h3 id="shT">Delete your data?</h3><p style="margin:0 0 14px">This removes your posts, comments, cheers, Memories, leaderboard entry, squad membership, RSVPs and points from the app. It can’t be undone.</p><button class="btn" id="yes" style="background:#A80014">Delete everything</button><button class="btn ghost" id="later" style="margin-top:10px">Keep my data</button>`);
+ sheet(`<span class="tag">Delete</span><h3 id="shT">Delete your data?</h3><p style="margin:0 0 14px">This removes your posts, comments, cheers, Memories, leaderboard entry, house membership, RSVPs and points from the app. It can’t be undone.</p><button class="btn" id="yes" style="background:#A80014">Delete everything</button><button class="btn ghost" id="later" style="margin-top:10px">Keep my data</button>`);
  $('#later').onclick=closeSheet;
  $('#yes').onclick=async()=>{$('#yes').disabled=true;$('#yes').textContent='Deleting…';
-  if(CAP.db&&CAP.me){const db=CAP.db,me=CAP.me;const jobs=[...FEED.posts.filter(p=>p.uid===me).map(p=>db.doc(p._path||'posts/'+p.id).delete()),...FEED.comments.filter(c=>c.uid===me).map(c=>db.doc('comments/'+c.id).delete()),...FEED.cheers.filter(c=>c.uid===me).map(c=>db.doc('cheers/'+c.id).delete()),db.doc('players/'+me).delete(),CAP.fn?CAP.fn('deleteMemories')({week:'all'}).then(()=>{for(const item of MEM.items.values())if(item.photo)URL.revokeObjectURL(item.photo);MEM.items.clear()}):null,...SOC.members.filter(m=>m.uid===me).map(m=>db.doc('squadMembers/'+m.id).delete()),...SOC.rsvps.filter(r=>r.uid===me).map(r=>db.doc('rsvps/'+r.id).delete())];await Promise.allSettled(jobs)}
+  if(CAP.db&&CAP.me){const db=CAP.db,me=CAP.me;const jobs=[...FEED.posts.filter(p=>p.uid===me).map(p=>db.doc(p._path||'posts/'+p.id).delete()),...FEED.comments.filter(c=>c.uid===me).map(c=>db.doc('comments/'+c.id).delete()),...FEED.cheers.filter(c=>c.uid===me).map(c=>db.doc('cheers/'+c.id).delete()),db.doc('players/'+me).delete(),CAP.fn?CAP.fn('deleteMemories')({week:'all'}).then(()=>{for(const item of MEM.items.values())if(item.photo)URL.revokeObjectURL(item.photo);MEM.items.clear()}):null,...SOC.members.filter(m=>m.uid===me).map(m=>db.doc('houseMembers/'+m.id).delete()),...SOC.rsvps.filter(r=>r.uid===me).map(r=>db.doc('rsvps/'+r.id).delete())];await Promise.allSettled(jobs)}
   try{localStorage.removeItem('cce2')}catch(e){}S={...DEF,spots:[],receipts:[],myPosts:[]};lastSync='';hud();closeSheet();renderPages();tab('map');onboard();toast('Your data was deleted')}}
 
 // ---------- tabs ----------
@@ -1240,28 +1291,28 @@ function onboard() {
 }
 
 
-// ---------- squads + friends ----------
-const SOC={squads:[],members:[],rsvps:[],ok:false};
+// ---------- houses + friends ----------
+const SOC={houses:[],members:[],rsvps:[],ok:false};
 const did=s=>String(s).replace(/[^A-Za-z0-9_\-.~:@+]/g,'_');
 let pendingCode='';
 function subscribeSocial(){const db=CAP.db;if(!db)return;
  const on=(q,k)=>q.onSnapshot(s=>{SOC[k]=s.docs.map(d=>({id:d.id,...d.data()}));SOC.ok=true;names(SOC[k].map(o=>o.uid));
   // Membership lives on the server, so the house follows the account to any phone.
-  if(k==='members'&&CAP.me){const mine=SOC.members.find(m=>m.uid===CAP.me)?.code||'';if(mine!==S.squad){S.squad=mine;save();renderPages()}watchPool();SOC.membersLoaded=true;maybeAskForHouse()}
+  if(k==='members'&&CAP.me){const mine=SOC.members.find(m=>m.uid===CAP.me)?.code||'';if(mine!==S.house){S.house=mine;save();renderPages()}watchPool();SOC.membersLoaded=true;maybeAskForHouse()}
   renderFeed();renderEvents();if(EVS.open&&document.querySelector('#sheetBody [data-evsheet]'))drawEvSheet()},()=>{});
- on(db.collection('squads').limit(500),'squads');on(db.collection('squadMembers').limit(2000),'members');on(db.collection('rsvps').limit(2000),'rsvps')}
+ on(db.collection('houses').limit(500),'houses');on(db.collection('leaders').orderBy('points','desc').limit(200),'leaders');on(db.collection('houseMembers').limit(2000),'members');on(db.collection('rsvps').limit(2000),'rsvps')}
 const memberPriv=()=>({nudge:!!S.nudgeOk,hidePts:!S.sqPts});
 async function syncSocialPrivacy(k){if(!CAP.db||!CAP.me)return;const db=CAP.db;
- try{if((k==='nudgeOk'||k==='sqPts')&&S.squad)await db.doc('squadMembers/'+did(S.squad+'__'+CAP.me)).set({code:S.squad,uid:CAP.me,ts:Date.now(),...memberPriv()});
+ try{if((k==='nudgeOk'||k==='sqPts')&&S.house)await db.doc('houseMembers/'+did(S.house+'__'+CAP.me)).set({code:S.house,uid:CAP.me,ts:Date.now(),...memberPriv()});
   if(k==='rsvpVis'||k==='liveVis')for(const eid of S.rsvp||[])await db.doc('rsvps/'+did(eid+'__'+CAP.me)).set({eid,uid:CAP.me,in:!!S.liveVis&&(S.doorIn||[]).includes(eid),hidden:!S.rsvpVis,ts:Date.now()});
-  if(k==='squadOnly')toast(S.squadOnly?(S.squad?'New posts go to your squad only':'Join a squad first. Until then posts stay public'):'New posts are visible to everyone')}catch(e){}}
+  if(k==='houseOnly')toast(S.houseOnly?(S.house?'New posts go to your house only':'Join a house first. Until then posts stay public'):'New posts are visible to everyone')}catch(e){}}
 const genCode=()=>Array.from({length:6},()=>'ABCDEFGHJKMNPQRSTUVWXYZ23456789'[Math.floor(Math.random()*31)]).join('');
-const squadOf=c=>SOC.squads.find(s=>s.id===c);
-const membersOf=c=>{const L=SOC.members.filter(m=>m.code===c);if(CAP.me&&S.squad===c&&!L.some(m=>m.uid===CAP.me))L.push({uid:CAP.me,code:c});return L};
+const houseOf=c=>SOC.houses.find(s=>s.id===c);
+const membersOf=c=>{const L=SOC.members.filter(m=>m.code===c);if(CAP.me&&S.house===c&&!L.some(m=>m.uid===CAP.me))L.push({uid:CAP.me,code:c});return L};
 function statOf(uid){if(uid===CAP.me)return{pts:S.pts,done:S.done,wk:S.weekDone?S.week:0,streak:S.streak};const p=FEED.players.find(r=>r.uid===uid)||{};return{pts:+p.pts||0,done:+p.done||0,wk:+p.wk||0,streak:+p.streak||0}}
-function friendSet(){const f=new Set(S.friends||[]);if(S.squad)for(const m of membersOf(S.squad))f.add(m.uid);f.delete(CAP.me);return f}
-// House squads: create, join and leave go through the API, which owns membership and the shared points pool.
-async function squadCall(name,data,busy){
+function friendSet(){const f=new Set(S.friends||[]);if(S.house)for(const m of membersOf(S.house))f.add(m.uid);f.delete(CAP.me);return f}
+// House houses: create, join and leave go through the API, which owns membership and the shared points pool.
+async function houseCall(name,data,busy){
  if(!CAP.fn||!CAP.me)return toast('Sign in first');
  if(!CAP.user?.verified?.())return toast('Verify your email from Me → Account first');
  if(busy)busy.disabled=true;
@@ -1270,26 +1321,51 @@ async function squadCall(name,data,busy){
  finally{if(busy)busy.disabled=false}}
 // Onboarding: the house is the point of the app, so anyone without one is asked straight after sign-in.
 let houseAsked=false;
-function maybeAskForHouse(){if(houseAsked||S.squad||!CAP.me||!SOC.membersLoaded)return;houseAsked=true;showHouseGate()}
+function maybeAskForHouse(){if(houseAsked||!CAP.me||!SOC.membersLoaded||!CAP.profileLoaded)return;if(!CAP.profile){houseAsked=true;showProfileGate();return}if(S.house)return;houseAsked=true;showHouseGate()}
+// Profile: first name, self-declared arrival month and campus. Nothing else is asked.
+const CAMPUS_LIST=(typeof CAMPUSES!=='undefined'?CAMPUSES:[]);
+const campusName=id=>CAMPUS_LIST.find(c=>c.id===id)?.name||'';
+async function loadProfile(){
+ if(!CAP.db||!CAP.me)return;
+ try{const d=await CAP.db.doc('profiles/'+CAP.me).get();CAP.profile=d.exists&&d.get('firstName')?d.data():null;if(CAP.profile)NAMES[CAP.me]=CAP.profile.firstName}catch(e){CAP.profile=null}
+ CAP.profileLoaded=true;
+ maybeAskForHouse()}
+function showProfileGate(){
+ const gate=$('#onb');setAccountGate(true);
+ const now=new Date(),max=now.getFullYear()+'-'+String(now.getMonth()+1).padStart(2,'0'),p=CAP.profile||{};
+ gate.innerHTML=`<section class="account-panel"><strong class="account-brand">Coca-Cola Experiences</strong><h1>Tell us about you</h1>
+  <p>Just three things. Your first name shows to your roommates and on the boards. We never ask for immigration documents.</p>
+  <form id="profileForm">
+   <label for="pfName">First name</label><input id="pfName" required maxlength="24" autocomplete="given-name" value="${esc(p.firstName||'')}">
+   <label for="pfArrival">When did you arrive in Canada?</label><input id="pfArrival" type="month" required max="${max}" min="2020-01" value="${esc(p.arrivalMonth||'')}">
+   <label for="pfCampus">Campus</label><select id="pfCampus" required><option value="">Choose your campus</option>${CAMPUS_LIST.map(c=>`<option value="${esc(c.id)}" ${p.campus===c.id?'selected':''}>${esc(c.name)}</option>`).join('')}</select>
+   <button class="btn" type="submit">Continue</button><p role="status" id="pfStatus"></p>
+  </form></section>`;
+ FX.stagger(gate.querySelector('.account-panel').children,{y:24,gap:.07,delay:.05});
+ $('#profileForm').onsubmit=async e=>{e.preventDefault();const b=e.submitter;b.disabled=true;$('#pfStatus').textContent='Saving…';
+  try{const{data}=await CAP.fn('saveProfile')({firstName:$('#pfName').value,arrivalMonth:$('#pfArrival').value,campus:$('#pfCampus').value});
+   CAP.profile=data;NAMES[CAP.me]=data.firstName;houseAsked=false;
+   if(S.house){setAccountGate(false);renderPages();renderFeed()}else{houseAsked=true;showHouseGate()}}
+  catch(err){$('#pfStatus').textContent=err.message;b.disabled=false}}}
 function showHouseGate(){
  const gate=$('#onb');setAccountGate(true);
  const verified=CAP.user?.verified?.();
  gate.innerHTML=`<section class="account-panel"><strong class="account-brand">Coca-Cola Experiences</strong><h1>Who do you live with?</h1>
-  <p>Your house is your squad. Everyone installs the app, every First and every Coke goes into one shared pot, and you spend it together.</p>
-  ${verified?`<form id="houseJoin"><label for="houseCode">Got a code from a housemate?</label><input id="houseCode" maxlength="8" autocapitalize="characters" autocomplete="off" value="${esc(pendingCode)}" placeholder="6-letter code" style="text-transform:uppercase;letter-spacing:.1em"><button class="btn" type="submit">Join my house</button></form>
-  <form id="houseNew"><label for="houseName">First one here? Start your house</label><input id="houseName" maxlength="32" placeholder="e.g. Elm St house" autocomplete="off"><button class="btn ghost" type="submit">Start a house</button></form>`
+  <p>Roommates play as one house (2 to 8 people). Do Firsts together, earn house points and climb the House vs House boards.</p>
+  ${verified?`<form id="houseJoin"><label for="houseCode">Got a code from your House Captain?</label><input id="houseCode" maxlength="8" autocapitalize="characters" autocomplete="off" value="${esc(pendingCode)}" placeholder="6-letter code" style="text-transform:uppercase;letter-spacing:.1em"><button class="btn" type="submit">Join my house</button></form>
+  <form id="houseNew"><label for="houseName">First one here? Start your house and become House Captain</label><input id="houseName" maxlength="32" placeholder="e.g. Elm St house" autocomplete="off"><button class="btn ghost" type="submit">Start a house</button></form>`
   :`<p role="status" id="houseStatus">Verify your email first. Open the link we sent you, then come back.</p><button class="btn" id="houseVerified" type="button">I’ve verified my email</button>`}
-  <button class="btn ghost" id="houseLater" type="button">Not now</button></section>`;
+  <button class="btn ghost" id="houseLater" type="button">Not now, I’ll play solo</button></section>`;
  FX.stagger(gate.querySelector('.account-panel').children,{y:24,gap:.07,delay:.05});
  const done=()=>{setAccountGate(false);FX.stagger([$('header.home'),$('#weekCard'),$('nav')],{y:18,gap:.06})};
  $('#houseLater').onclick=done;
  const hv=$('#houseVerified');if(hv)hv.onclick=async()=>{hv.disabled=true;try{if(await CAP.user.refreshEmail())location.reload();else{$('#houseStatus').textContent='Not verified yet. Open the link in your email first.';hv.disabled=false}}catch(e){$('#houseStatus').textContent=e.message;hv.disabled=false}};
- const hj=$('#houseJoin');if(hj)hj.onsubmit=async e=>{e.preventDefault();const r=await joinSquad($('#houseCode').value,e.submitter);if(r)done()};
- const hn=$('#houseNew');if(hn)hn.onsubmit=async e=>{e.preventDefault();const r=await createSquad($('#houseName').value,e.submitter);if(r){done();inviteHousemates()}}}
+ const hj=$('#houseJoin');if(hj)hj.onsubmit=async e=>{e.preventDefault();const r=await joinHouse($('#houseCode').value,e.submitter);if(r)done()};
+ const hn=$('#houseNew');if(hn)hn.onsubmit=async e=>{e.preventDefault();const r=await createHouse($('#houseName').value,e.submitter);if(r){done();inviteHousemates()}}}
 async function inviteHousemates(){
- const sq=squadOf(S.squad),code=S.squad;if(!code)return;
- const link=(window.CCE_API_BASE||location.origin)+'/#squad='+code;
- sheet(`<span class="tag">Your house</span><h3 id="shT">${esc(sq?.name||'Your house')}</h3><p style="margin:0;color:var(--mute)">Housemates scan this or enter the code after they sign up. Up to 10 people share one pot.</p>
+ const sq=houseOf(S.house),code=S.house;if(!code)return;
+ const link=(window.CCE_API_BASE||location.origin)+'/#house='+code;
+ sheet(`<span class="tag">Your house</span><h3 id="shT">${esc(sq?.name||'Your house')}</h3><p style="margin:0;color:var(--mute)">Housemates scan this or enter the code after they sign up. 2 to 8 roommates share one house.</p>
   <div id="houseQR" style="text-align:center;margin:14px 0"></div><div style="text-align:center;font:800 34px var(--f);letter-spacing:.14em;margin-bottom:14px">${esc(code)}</div>
   <button class="btn" id="houseShare">Share invite</button><button class="btn ghost" id="later" style="margin-top:10px">Done</button>`);
  $('#later').onclick=closeSheet;
@@ -1297,7 +1373,7 @@ async function inviteHousemates(){
   try{if(navigator.share){await navigator.share({title:'Join our house',text,url:link});return}}catch(e){if(e?.name==='AbortError')return}
   navigator.clipboard?.writeText(text).then(()=>toast('Invite copied'),()=>toast('Your code is '+code))};
  try{if(!window.qrcode)await loadScript('https://cdn.jsdelivr.net/npm/qrcode-generator@1.4.4/qrcode.js');const qr=window.qrcode(0,'M');qr.addData(link);qr.make();const t=$('#houseQR');if(t)t.innerHTML=qr.createImgTag(5,8,'House invite QR code')}catch(e){}}
-function setSquad(code){S.squad=code||'';pendingCode='';save();watchPool();renderFeed();renderPages();hud()}
+function setHouse(code){S.house=code||'';pendingCode='';save();watchPool();renderFeed();renderPages();hud()}
 
 // Home-screen house card: who lives here, who has done this week's First, and the shared pot.
 const doneThisWeek=uid=>{const wk=CAP.activeWeek;if(!wk)return false;if(uid===CAP.me)return !!CAP.stamps?.has(wk);const p=FEED.players.find(r=>r.uid===uid);return +p?.wk===wk};
@@ -1305,12 +1381,12 @@ function renderHouseCard(){
  const card=$('#houseCard');if(!card)return;
  if(!CAP.me){card.hidden=true;return}
  card.hidden=false;
- const sq=S.squad&&squadOf(S.squad);
- if(!S.squad){
+ const sq=S.house&&houseOf(S.house);
+ if(!S.house){
   card.className='house-card empty';card.setAttribute('aria-label','Set up your house');
   card.innerHTML='<span class="hc-top"><b class="hc-name">Set up your house</b></span><span class="hc-line"><b>Everyone you live with, one points pot.</b> Join with a housemate’s code or start your house.</span>';
   card.onclick=()=>{houseAsked=false;maybeAskForHouse()};return}
- const ms=membersOf(S.squad),done=ms.filter(m=>doneThisWeek(m.uid)),pot=CAP.verifiedBalance??0;
+ const ms=membersOf(S.house),done=ms.filter(m=>doneThisWeek(m.uid)),pot=CAP.verifiedBalance??0;
  const order=[...done,...ms.filter(m=>!done.includes(m))];
  const next=REWARDS.find(r=>r.id!=='prize-entry'&&r.cost>pot);
  const wk=CAP.activeWeek,first=wk&&firstForWeek(wk);
@@ -1320,66 +1396,81 @@ function renderHouseCard(){
  card.innerHTML=`<span class="hc-top"><b class="hc-name">${esc(sq?.name||'Your house')}</b><span class="hc-pot"><b id="hcPot">${fmt(hud.shown??pot)}</b><small>pts in the pot</small></span></span>
   <span class="hc-faces">${order.slice(0,8).map(m=>{const nm=m.uid===CAP.me?(NAMES[CAP.me]||'You'):nameOf(m);return`<span class="hc-face ${doneThisWeek(m.uid)?'done':''}" title="${esc(nm)}">${esc(initials(nm))}</span>`}).join('')}${ms.length<2?'<span class="hc-face add" aria-hidden="true">+</span>':''}</span>
   <span class="hc-line">${status}</span>`;
- card.onclick=()=>{if(ms.length<2)return inviteHousemates();FEED.mode='squad';tab('feed');renderFeed()}}
+ card.onclick=()=>{if(ms.length<2)return inviteHousemates();FEED.mode='house';tab('feed');renderFeed()}}
 
-// Ranks: houses compete on total points earned (the public running total on each squad).
+// Ranks: House vs House on campus, city and national boards (server-kept totals), next to personal ranks.
+const RANK_SCOPES=[['campus','Campus'],['city','City'],['national','Canada'],['me','Personal']];
 function houseRanksHTML(){
- const houses=SOC.squads.filter(s=>(s.earned??0)>0||s.id===S.squad).sort((a,b)=>(b.earned??0)-(a.earned??0));
- const count=c=>SOC.members.filter(m=>m.code===c).length||(c===S.squad?1:0);
- return`<div class="card lb"><b>Top houses this season</b>${houses.length?houses.slice(0,25).map((h,i)=>`<div class="rw ${h.id===S.squad?'me':''}"><span class="n">${i+1}</span><span class="av" style="width:32px;height:32px;font-size:13px">${esc(initials(h.name||'House'))}</span><div><b>${esc(h.name||'House')}</b>${count(h.id)?`<small>${count(h.id)} ${count(h.id)===1?'housemate':'housemates'}</small>`:''}</div><span class="cost">${esc(fmt(h.earned??0))}</span></div>`).join(''):'<div class="empty">No houses on the board yet. Earn points as a house to get on it.</div>'}</div>
- <div class="card"><b>Bring your whole house</b><p style="margin:4px 0 10px;color:var(--mute)">Every housemate who joins adds to the same pot and climbs the board with you.</p><button class="btn ghost" id="inv">Invite housemates</button></div>`}
+ const scope=FEED.rankScope||'campus',pr=CAP.profile||{};
+ const seg=`<div class="seg rank-seg" role="group" aria-label="Board">${RANK_SCOPES.map(([k,l])=>`<button data-scope="${k}" aria-pressed="${scope===k}">${l}</button>`).join('')}</div>`;
+ const count=c=>(SOC.houses.find(h=>h.id===c)?.members)||SOC.members.filter(m=>m.code===c).length||(c===S.house?1:0);
+ if(scope==='me'){
+  const rows=(SOC.leaders||[]).filter(r=>(r.points??0)>0).sort((a,b)=>(b.points??0)-(a.points??0));
+  const mine=rows.findIndex(r=>r.id===CAP.me);
+  return`${seg}<div class="card lb"><b>Top players</b>${rows.length?rows.slice(0,25).map((r,i)=>`<div class="rw ${r.id===CAP.me?'me':''}"><span class="n">${i+1}</span><span class="av" style="width:32px;height:32px;font-size:13px">${esc(initials(r.firstName||'?'))}</span><div><b>${esc(r.id===CAP.me?'You':r.firstName||'Player')}</b><small>${esc(campusName(r.campus)||'')}</small></div><span class="cost">${esc(fmt(r.points??0))}</span></div>`).join(''):'<div class="empty">No one has earned points yet. Your first First puts you on the board.</div>'}${mine>24?`<div class="rw me"><span class="n">${mine+1}</span><div><b>You</b></div><span class="cost">${fmt(rows[mine].points)}</span></div>`:''}</div>`}
+ const label=scope==='campus'?(campusName(pr.campus)||'your campus'):scope==='city'?(pr.city||'your city'):'Canada';
+ const houses=SOC.houses.filter(h=>scope==='national'||(scope==='campus'?h.campus===pr.campus:h.city===pr.city)).filter(h=>(h.earned??0)>0||h.id===S.house).sort((a,b)=>(b.earned??0)-(a.earned??0));
+ const needCampus=scope!=='national'&&!(scope==='campus'?pr.campus:pr.city);
+ return`${seg}<div class="card lb"><b>Top houses: ${esc(label)}</b>${needCampus?'<div class="empty">Add your campus in your profile to see this board.</div>':houses.length?houses.slice(0,25).map((h,i)=>`<div class="rw ${h.id===S.house?'me':''}"><span class="n">${i+1}</span><span class="av" style="width:32px;height:32px;font-size:13px">${esc(initials(h.name||'House'))}</span><div><b>${esc(h.name||'House')}</b><small>${count(h.id)?count(h.id)+' '+(count(h.id)===1?'roommate':'roommates'):''}${scope==='national'&&h.city?' · '+esc(h.city):''}</small></div><span class="cost">${esc(fmt(h.earned??0))}</span></div>`).join(''):'<div class="empty">No houses on this board yet. Earn points as a house to get on it.</div>'}</div>
+ <div class="card"><b>Bring your whole house</b><p style="margin:4px 0 10px;color:var(--mute)">Every roommate who joins adds to the same pot and climbs the board with you.</p><button class="btn ghost" id="inv">Invite roommates</button></div>`}
 
 // ?demo=house: a sample house for screenshots and presenting, with no sign-in or backend.
 function startHouseDemo(){
  const wk=demoCampaignWeek();
  Object.assign(CAP,{fn:()=>async()=>{const e=new Error('Demo mode: nothing is saved. Sign in to the real app to do this.');e.code='functions/demo';throw e},user:{verified:()=>true,provider:'demo',isAnon:()=>false},me:'demo-you',activeWeek:wk,stamps:new Set([...Array(wk).keys()].map(i=>i+1).filter(n=>n%3!==2)),personal:0,streak:3});
- Object.assign(NAMES,{'demo-you':'Aarav S.','demo-priya':'Priya M.','demo-rohan':'Rohan K.','demo-ananya':'Ananya S.','demo-kabir':'Kabir D.'});
+ Object.assign(NAMES,{'demo-you':'Aarav','demo-priya':'Priya','demo-rohan':'Rohan','demo-ananya':'Ananya','demo-kabir':'Kabir'});
+ Object.assign(CAP,{profile:{firstName:'Aarav',arrivalMonth:'2026-08',campus:'sheridan-davis',city:'Brampton'},profileLoaded:true});
  const house=[['demo-you',420],['demo-priya',510],['demo-rohan',180],['demo-ananya',250],['demo-kabir',0]];
- SOC.squads=[{id:'ELM42K',code:'ELM42K',name:'Elm St house',earned:1360},{id:'DUN7QX',name:'Dundas co-op',earned:1820},{id:'KNG3PL',name:'King St basement crew',earned:940},{id:'QNS8RT',name:'Queen St six',earned:610}];
+ SOC.houses=[{id:'ELM42K',code:'ELM42K',name:'Elm St house',captain:'demo-priya',campus:'sheridan-davis',city:'Brampton',members:5,earned:1360},
+  {id:'DUN7QX',name:'Dundas co-op',campus:'humber-north',city:'Toronto',members:6,earned:1820},
+  {id:'KNG3PL',name:'King St basement crew',campus:'sheridan-davis',city:'Brampton',members:4,earned:940},
+  {id:'QNS8RT',name:'Queen St six',campus:'tmu',city:'Toronto',members:6,earned:610},
+  {id:'MNR4TV',name:'Main St flat',campus:'algoma-brampton',city:'Brampton',members:3,earned:1105}];
+ SOC.leaders=[{id:'demo-priya',firstName:'Priya',campus:'sheridan-davis',points:510},{id:'demo-you',firstName:'Aarav',campus:'sheridan-davis',points:420},{id:'demo-ananya',firstName:'Ananya',campus:'sheridan-davis',points:250},{id:'demo-rohan',firstName:'Rohan',campus:'sheridan-davis',points:180},{id:'demo-meera',firstName:'Meera',campus:'humber-north',points:640},{id:'demo-arjun',firstName:'Arjun',campus:'tmu',points:390}];
  SOC.members=house.map(([uid])=>({id:'ELM42K__'+uid,code:'ELM42K',uid,nudge:true}));SOC.membersLoaded=true;SOC.ok=true;
  FEED.players=[{uid:'demo-priya',wk,pts:510,done:wk-1},{uid:'demo-rohan',wk:wk-1,pts:180,done:wk-3},{uid:'demo-ananya',wk,pts:250,done:wk-2},{uid:'demo-kabir',wk:0,pts:0,done:2}];
- FEED.status='ok';houseAsked=true;S.squad='ELM42K';MEM.loaded=true;
+ FEED.status='ok';houseAsked=true;S.house='ELM42K';MEM.loaded=true;
  CAP.pool={earned:1360,spent:0,prizeEntries:0,contributions:Object.fromEntries(house)};
  document.body.classList.add('demo');setAccountGate(false);updateBalance();hud();renderPages();renderFeed();renderEvents();renderHouseCard();startStreetMap();
  }
-async function createSquad(name,busy){
+async function createHouse(name,busy){
  name=String(name||'').trim().slice(0,32);if(!name)return toast('Give your house a name');
- const r=await squadCall('createSquad',{name},busy);if(!r)return;
- setSquad(r.code);FX.burst(undefined,undefined,30);toast('House started. Share code '+r.code+' with your housemates');return r}
-async function joinSquad(raw,busy){
+ const r=await houseCall('createHouse',{name},busy);if(!r)return;
+ setHouse(r.code);FX.burst(undefined,undefined,30);toast('House started. Share code '+r.code+' with your housemates');return r}
+async function joinHouse(raw,busy){
  const code=String(raw||'').toUpperCase().replace(/[^A-Z0-9]/g,'');
  if(code.length!==6)return toast('Enter the 6-character house code');
- if(code===S.squad)return toast('You’re already in this house');
- const r=await squadCall('joinSquad',{code},busy);if(!r)return;
- setSquad(r.code);FX.burst(undefined,undefined,30);toast('You joined '+r.name+(r.moved?'. Your '+fmt(r.moved)+' pts went into the house pot':''));return r}
-async function leaveSquad(quiet){
- const r=await squadCall('leaveSquad',{});if(!r)return;
- setSquad('');if(!quiet)toast('You left the house. Points you earned stay with them')}
+ if(code===S.house)return toast('You’re already in this house');
+ const r=await houseCall('joinHouse',{code},busy);if(!r)return;
+ setHouse(r.code);FX.burst(undefined,undefined,30);toast('You joined '+r.name+(r.moved?'. Your '+fmt(r.moved)+' pts went into the house pot':''));return r}
+async function leaveHouse(quiet){
+ const r=await houseCall('leaveHouse',{});if(!r)return;
+ setHouse('');if(!quiet)toast('You left the house. Points you earned stay with them')}
 function toggleFriend(uid){S.friends=S.friends||[];const i=S.friends.indexOf(uid);if(i>=0)S.friends.splice(i,1);else S.friends.push(uid);save();renderFeed();toast(i>=0?'Removed from friends':'Added to friends')}
-function squadHTML(){
- if(FEED.status==='off')return`<div class="empty">Squads need you signed in on claude.ai. Your own check-ins still work.</div>`;
- const sq=S.squad&&squadOf(S.squad);
- if(!sq){return`<div class="card"><b>Your house is your squad</b><p style="margin:4px 0 12px;color:var(--mute)">Up to 10 housemates share one points pot. Every First and every Coke adds to it, and doing the same First as a housemate earns a bonus.</p>
-  <label class="lbl" for="sqName">Start your house</label><div class="inrow"><input id="sqName" maxlength="32" placeholder="Elm St house"><button class="btn sm" id="sqNew">Start</button></div>
+function houseHTML(){
+ if(FEED.status==='off')return`<div class="empty">Sign in to join your house. Your own Firsts still count.</div>`;
+ const sq=S.house&&houseOf(S.house);
+ if(!sq){return`<div class="card"><b>Play as a house</b><p style="margin:4px 0 12px;color:var(--mute)">2 to 8 roommates, one house. Do Firsts together for house bonuses and climb the House vs House boards. You can also play solo.</p>
+  <label class="lbl" for="sqName">Start your house (you become House Captain)</label><div class="inrow"><input id="sqName" maxlength="32" placeholder="Elm St house"><button class="btn sm" id="sqNew">Start</button></div>
   <label class="lbl" for="sqCode" style="margin-top:16px">Have a code?</label><div class="inrow"><input id="sqCode" maxlength="8" placeholder="6-letter code" value="${esc(pendingCode)}" autocapitalize="characters" style="text-transform:uppercase;letter-spacing:.08em"><button class="btn sm" id="sqJoin">Join</button></div></div>
-  ${SOC.squads.some(s=>s.sample)?`<p class="sample" style="text-align:center">Try the sample squad code DESI26</p>`:''}`}
+  ${SOC.houses.some(s=>s.sample)?`<p class="sample" style="text-align:center">Try the sample house code DESI26</p>`:''}`}
  const ms=membersOf(sq.id).map(m=>({...m,st:statOf(m.uid)})).sort((a,b)=>doneThisWeek(b.uid)-doneThisWeek(a.uid)||(CAP.pool?.contributions?.[b.uid]??0)-(CAP.pool?.contributions?.[a.uid]??0));
  const n=ms.length,doneN=ms.filter(m=>doneThisWeek(m.uid)).length,streak=n?Math.min(...ms.map(m=>doneThisWeek(m.uid)?m.st.streak:Math.max(0,m.st.streak-1))):0;
- return`<div class="squad"><div class="sqhd"><b class="wide">This week</b><div class="sqcode" title="House code"><b>${esc(sq.id)}</b></div></div>
+ return`<div class="house"><div class="sqhd"><b class="wide">This week</b><div class="sqcode" title="House code"><b>${esc(sq.id)}</b></div></div>
   <div class="bar"><i style="width:${n?doneN/n*100:0}%"></i></div><small style="color:#DCD3D4">${doneN} of ${n} finished Week ${CAP.activeWeek||S.week}: ${esc(firstForWeek(CAP.activeWeek||S.week)||PINS[0].name)}</small>
-  <div class="sqstats"><span><b>${(()=>{const nx=REWARDS.find(r=>r.id!=='prize-entry'&&r.cost>(CAP.verifiedBalance??0));return nx?fmt(nx.cost-(CAP.verifiedBalance??0)):'All'})()}</b>${(()=>{const nx=REWARDS.find(r=>r.id!=='prize-entry'&&r.cost>(CAP.verifiedBalance??0));return nx?'pts to '+esc(nx.short):'rewards unlocked'})()}</span><span><b>${fmt(CAP.verifiedBalance??0)}</b>House pot</span><span><b>${n} of 10</b>Housemates</span></div></div>
- <div class="card">${ms.map(m=>{const me=m.uid===CAP.me,nm=me?'You':nameOf(m),ok=doneThisWeek(m.uid);return`<div class="rw"><span class="av${ok?' done':''}">${esc(initials(me?(NAMES[CAP.me]||'You'):nm))}</span><div><b>${esc(nm)}</b><small class="${ok?'ok':''}">${ok?'Week '+(CAP.activeWeek||S.week)+' done':'Not done this week'}</small></div><span class="sp"></span>${!me&&!ok&&m.nudge!==false?`<button class="btn sm ghost" data-nudge="${esc(m.uid)}">Nudge</button>`:`<span class="cost">${m.hidePts&&!me?'Points hidden':esc(fmt(CAP.pool?.contributions?.[m.uid]??0))+' pts in'}</span>`}</div>`}).join('')}</div>
- <div class="row" style="gap:10px"><button class="btn ghost" id="sqCopy">Invite housemates</button><button class="btn ghost" id="sqLeave">Leave house</button></div>`}
-function wireSquad(pg){
- const nb=pg.querySelector('#sqNew');if(nb)nb.onclick=()=>createSquad($('#sqName').value);
- const jb=pg.querySelector('#sqJoin');if(jb)jb.onclick=()=>joinSquad($('#sqCode').value);
- const sc=pg.querySelector('#sqCode');if(sc)sc.onkeydown=e=>{if(e.key==='Enter')joinSquad(sc.value)};
+  <div class="sqstats"><span><b>${(()=>{const nx=REWARDS.find(r=>r.id!=='prize-entry'&&r.cost>(CAP.verifiedBalance??0));return nx?fmt(nx.cost-(CAP.verifiedBalance??0)):'All'})()}</b>${(()=>{const nx=REWARDS.find(r=>r.id!=='prize-entry'&&r.cost>(CAP.verifiedBalance??0));return nx?'pts to '+esc(nx.short):'rewards unlocked'})()}</span><span><b>${fmt(CAP.verifiedBalance??0)}</b>House pot</span><span><b>${n} of 8</b>Roommates</span></div></div>
+ <div class="card">${ms.map(m=>{const me=m.uid===CAP.me,nm=me?'You':nameOf(m),ok=doneThisWeek(m.uid);return`<div class="rw"><span class="av${ok?' done':''}">${esc(initials(me?(NAMES[CAP.me]||'You'):nm))}</span><div><b>${esc(nm)}${sq.captain===m.uid?' <span class="captain">House Captain</span>':''}</b><small class="${ok?'ok':''}">${ok?'Week '+(CAP.activeWeek||S.week)+' done':'Not done this week'}</small></div><span class="sp"></span>${!me&&!ok&&m.nudge!==false?`<button class="btn sm ghost" data-nudge="${esc(m.uid)}">Nudge</button>`:`<span class="cost">${m.hidePts&&!me?'Points hidden':esc(fmt(CAP.pool?.contributions?.[m.uid]??0))+' pts in'}</span>`}</div>`}).join('')}</div>
+ <div class="row" style="gap:10px">${n<2?'<p class="note-card">Houses count from 2 roommates. Invite yours to start earning house bonuses.</p>':''}<button class="btn ghost" id="sqCopy">Invite roommates</button><button class="btn ghost" id="sqLeave">Leave house</button></div>`}
+function wireHouse(pg){
+ const nb=pg.querySelector('#sqNew');if(nb)nb.onclick=()=>createHouse($('#sqName').value);
+ const jb=pg.querySelector('#sqJoin');if(jb)jb.onclick=()=>joinHouse($('#sqCode').value);
+ const sc=pg.querySelector('#sqCode');if(sc)sc.onkeydown=e=>{if(e.key==='Enter')joinHouse(sc.value)};
  const cp=pg.querySelector('#sqCopy');if(cp)cp.onclick=inviteHousemates;
- const lv=pg.querySelector('#sqLeave');if(lv)lv.onclick=()=>leaveSquad();
- pg.querySelectorAll('[data-nudge]').forEach(b=>b.onclick=()=>{const m=SOC.members.find(x=>x.uid===b.dataset.nudge)||{uid:b.dataset.nudge};const msg=`Hey ${nameOf(m).split(' ')[0]}, our squad needs you for Week ${S.week}: ${PINS[0].name} at ${PINS[0].where}. Let’s go together?`;navigator.clipboard?.writeText(msg).then(()=>toast('Nudge copied. Send it in your group chat'),()=>toast('Copy blocked in this view'))})}
+ const lv=pg.querySelector('#sqLeave');if(lv)lv.onclick=()=>leaveHouse();
+ pg.querySelectorAll('[data-nudge]').forEach(b=>b.onclick=()=>{const m=SOC.members.find(x=>x.uid===b.dataset.nudge)||{uid:b.dataset.nudge};const msg=`Hey ${nameOf(m).split(' ')[0]}, our house needs you for Week ${S.week}: ${PINS[0].name} at ${PINS[0].where}. Let’s go together?`;navigator.clipboard?.writeText(msg).then(()=>toast('Nudge copied. Send it in your group chat'),()=>toast('Copy blocked in this view'))})}
 function togetherBonus(){
- if(!S.squad||S.togetherWk===S.week)return null;
- const mates=membersOf(S.squad).filter(m=>m.uid!==CAP.me&&statOf(m.uid).wk===S.week);
+ if(!S.house||S.togetherWk===S.week)return null;
+ const mates=membersOf(S.house).filter(m=>m.uid!==CAP.me&&statOf(m.uid).wk===S.week);
  if(!mates.length)return null;S.togetherWk=S.week;S.pts+=25;save();hud();
  return mates.map(m=>nameOf(m).split(' ')[0])}
 
@@ -1388,7 +1479,7 @@ const HR=3600e3;
 function at(dd,h,m){const d=new Date();d.setDate(d.getDate()+dd);d.setHours(h,m||0,0,0);return +d}
 const T0=Date.now();
 let EVENTS=[
- {id:'e-cricket',pin:'h1',title:'Cricket watch party',start:T0-40*60e3,dur:3.5*HR,cap:80,going:36,here:29,pts:50,what:'Same match, same Coke. Big screen, chai and cold drinks. Bring someone from your squad.'},
+ {id:'e-cricket',pin:'h1',title:'Cricket watch party',start:T0-40*60e3,dur:3.5*HR,cap:80,going:36,here:29,pts:50,what:'Same match, same Coke. Big screen, chai and cold drinks. Bring someone from your house.'},
  {id:'e-skate',pin:'h2',title:'Bhangra skate night',start:at(1,20),dur:3*HR,cap:120,going:59,here:0,pts:50,what:'Skates to borrow, music on, first-timers welcome. Volunteers teach you to stop before the boards.'},
  {id:'e-friendsgiving',pin:'h3',title:'Desi Friendsgiving potluck',start:at(3,18,30),dur:3*HR,cap:40,going:37,here:0,pts:50,what:'Bring one dish from home, try a turkey for the first time. Coca-Cola and plates provided.'},
  {id:'e-jobs',pin:'h4',title:'Newcomer jobs and chai night',start:at(6,18),dur:2*HR,cap:150,going:22,here:0,pts:50,what:'Meet local employers hiring part-time and co-op roles. Resume tips from students who arrived last year.'}];
@@ -1403,7 +1494,7 @@ const mineRsvp=e=>(S.rsvp||[]).includes(e.id);
 const rsvpsOf=e=>SOC.rsvps.filter(r=>r.eid===e.id&&r.uid!==CAP.me);
 const goingOf=e=>e.going+rsvpsOf(e).length+(mineRsvp(e)?1:0);
 const hereOf=e=>e.here+rsvpsOf(e).filter(r=>r.in).length+((S.doorIn||[]).includes(e.id)?1:0);
-function squadGoing(e){if(!S.squad)return[];const ids=new Set(membersOf(S.squad).map(m=>m.uid));return rsvpsOf(e).filter(r=>ids.has(r.uid)&&!r.hidden)}
+function houseGoing(e){if(!S.house)return[];const ids=new Set(membersOf(S.house).map(m=>m.uid));return rsvpsOf(e).filter(r=>ids.has(r.uid)&&!r.hidden)}
 for(const e of EVENTS){const p=pinOf(e);if(p){Object.defineProperty(p,'when',{get:()=>whenOf(e),configurable:true});Object.defineProperty(p,'going',{get:()=>goingOf(e),configurable:true})}}
 const EVS={mode:'up',open:null};
 function avs(list){return list.length?`<span class="avs">${list.slice(0,4).map(r=>`<span class="av" title="${esc(nameOf(r))}">${esc(initials(nameOf(r)))}</span>`).join('')}</span>`:''}
@@ -1413,12 +1504,12 @@ function renderEvents(){
  const nMine=EVENTS.filter(e=>mineRsvp(e)&&!isOver(e)).length;
  pg.innerHTML=`<header class="ph"><h2>Events</h2><p>Meet other newcomers in person. RSVP, then check in at the door for +50.</p>
  <div class="seg" role="group" aria-label="Events view"><button data-evm="up" aria-pressed="${EVS.mode==='up'}">Upcoming</button><button data-evm="mine" aria-pressed="${EVS.mode==='mine'}">Going (${nMine})</button></div></header>
- ${L.length?'<div class="list">'+L.map(e=>{const d=new Date(e.start),g=goingOf(e),sqg=squadGoing(e),live=isLive(e);return`<button class="ev ${live?'live':''}" data-ev="${e.id}"><span class="stub"><small>${d.toLocaleDateString('en-CA',{weekday:'short'}).replace('.','')}</small><b>${live?'Live':d.getDate()}</b></span><span class="body"><b>${esc(e.title)}</b><small>${esc(whenOf(e))}</small><small>${esc(e.where)}</small><span class="meta">${live?`<span class="live-b">${hereOf(e)} here now</span>`:`<span class="capbar"><i style="width:${Math.min(100,g/e.cap*100)}%"></i></span><span>${g>=e.cap?'Full, waitlist open':g+' going'}</span>`}${avs(sqg)}${mineRsvp(e)?'<span class="mine-b">You’re going</span>':''}</span></span></button>`}).join('')+'</div>':`<div class="empty">${EVS.mode==='mine'?'You haven’t RSVP’d to anything yet. Pick an event from Upcoming.':'No events this week. New ones go up every Monday.'}</div>`}`;
+ ${L.length?'<div class="list">'+L.map(e=>{const d=new Date(e.start),g=goingOf(e),sqg=houseGoing(e),live=isLive(e);return`<button class="ev ${live?'live':''}" data-ev="${e.id}"><span class="stub"><small>${d.toLocaleDateString('en-CA',{weekday:'short'}).replace('.','')}</small><b>${live?'Live':d.getDate()}</b></span><span class="body"><b>${esc(e.title)}</b><small>${esc(whenOf(e))}</small><small>${esc(e.where)}</small><span class="meta">${live?`<span class="live-b">${hereOf(e)} here now</span>`:`<span class="capbar"><i style="width:${Math.min(100,g/e.cap*100)}%"></i></span><span>${g>=e.cap?'Full, waitlist open':g+' going'}</span>`}${avs(sqg)}${mineRsvp(e)?'<span class="mine-b">You’re going</span>':''}</span></span></button>`}).join('')+'</div>':`<div class="empty">${EVS.mode==='mine'?'You haven’t RSVP’d to anything yet. Pick an event from Upcoming.':'No events this week. New ones go up every Monday.'}</div>`}`;
  pg.querySelectorAll('[data-evm]').forEach(b=>b.onclick=()=>{EVS.mode=b.dataset.evm;renderEvents()});
  pg.querySelectorAll('[data-ev]').forEach(b=>b.onclick=()=>openEvent(EVENTS.find(e=>e.id===b.dataset.ev)))}
 function openEvent(e){EVS.open=e;drawEvSheet()}
 function drawEvSheet(){
- const e=EVS.open;if(!e)return;const p=pinOf(e),live=isLive(e),mine=mineRsvp(e),inDoor=(S.doorIn||[]).includes(e.id),g=goingOf(e),full=g>=e.cap&&!mine,sqg=squadGoing(e);
+ const e=EVS.open;if(!e)return;const p=pinOf(e),live=isLive(e),mine=mineRsvp(e),inDoor=(S.doorIn||[]).includes(e.id),g=goingOf(e),full=g>=e.cap&&!mine,sqg=houseGoing(e);
  const near=p&&dist(p)<=RANGE;
  let main;
  if(inDoor)main='<button class="btn" disabled>Checked in. +'+e.pts+' pts added</button>';
@@ -1428,7 +1519,7 @@ function drawEvSheet(){
  sheet(`<span class="tag purple" data-evsheet>${live?'Happening now':'Event'}</span><h3 id="shT">${esc(e.title)}</h3><div style="color:var(--mute)">${esc(e.where)}</div>
  <div class="facts"><span><b>${esc(whenOf(e))}</b></span><span><b>${live?hereOf(e)+' here':g+' of '+e.cap}</b>${live?'':' going'}</span><span><b>+${e.pts}</b> pts at the door</span></div>
  <p style="margin:0 0 12px">${esc(e.what)}</p>
- ${sqg.length?`<div class="row" style="margin:0 0 14px;gap:10px">${avs(sqg)}<small style="color:var(--mute)">${esc(sqg.map(r=>nameOf(r).split(' ')[0]).join(' and '))} from your squad ${sqg.length===1?'is':'are'} going</small></div>`:''}
+ ${sqg.length?`<div class="row" style="margin:0 0 14px;gap:10px">${avs(sqg)}<small style="color:var(--mute)">${esc(sqg.map(r=>nameOf(r).split(' ')[0]).join(' and '))} from your house ${sqg.length===1?'is':'are'} going</small></div>`:''}
  ${mine&&!live&&!inDoor?'<p class="ok" style="margin:0 0 12px">You’re going. Check in at the door when it starts.</p>':''}
  ${main}<div class="row" style="gap:10px;margin-top:10px"><button class="btn ghost" id="evCal">Remind me</button>${p?'<button class="btn ghost" id="evMap">Show on map</button>':''}</div>`);
  const b=id=>$('#'+id);
@@ -1595,9 +1686,16 @@ async function firebaseCaps(config){
   const app=firebase.initializeApp(config),auth=firebase.auth(),fs=firebase.firestore();
   await new Promise(r=>{const off=auth.onAuthStateChanged(()=>{off();r()})});
   if(auth.currentUser?.isAnonymous)await auth.signOut();
-  const saveProfile=u=>u&&u.displayName?fs.doc('profiles/'+u.uid).set({uid:u.uid,name:u.displayName,ts:Date.now()},{merge:true}).catch(()=>{}):null;
-  saveProfile(auth.currentUser);
+  // Profiles are written by the API (saveProfile); the app only reads them.
+  const saveProfile=()=>null;
+  let recaptcha=null,confirmation=null;
   const user={provider:'firebase',signOut:()=>auth.signOut(),
+   // Phone sign-up: Firebase texts a 6-digit code; an invisible reCAPTCHA guards the send.
+   phoneStart:async number=>{
+    if(!recaptcha){recaptcha=new firebase.auth.RecaptchaVerifier('recaptcha',{size:'invisible'});await recaptcha.render()}
+    confirmation=await auth.signInWithPhoneNumber(number,recaptcha);
+   },
+   phoneConfirm:async code=>{if(!confirmation)throw new Error('Send a code first.');await confirmation.confirm(code)},
    emailAccount:async(email,password,register)=>{
     if(!register){await auth.signInWithEmailAndPassword(email,password);return}
     const result=await auth.createUserWithEmailAndPassword(email,password);
@@ -1608,10 +1706,11 @@ async function firebaseCaps(config){
     await auth.currentUser.getIdToken(true);
     return auth.currentUser.emailVerified;
    },
-   verified:()=>!!auth.currentUser?.emailVerified,
+   verified:()=>!!(auth.currentUser?.emailVerified||auth.currentUser?.phoneNumber),
+   phone:()=>auth.currentUser?.phoneNumber||'',
    id:async()=>auth.currentUser&&auth.currentUser.uid,
    isAnon:()=>!!(auth.currentUser&&auth.currentUser.isAnonymous),
-   profiles:async ids=>{const out={};await Promise.all(ids.map(async i=>{try{const d=await fs.doc('profiles/'+i).get();if(d.exists)out[i]={name:d.data().name||''}}catch(e){}}));return out},
+   profiles:async ids=>{const out={};await Promise.all(ids.map(async i=>{try{const d=await fs.doc('profiles/'+i).get();if(d.exists)out[i]={name:d.data().firstName||d.data().name||''}}catch(e){}}));return out},
    canEdit:async()=>{try{return (await auth.currentUser.getIdTokenResult()).claims.staff===true}catch(e){return false}},
    signIn:async()=>{const p=new firebase.auth.GoogleAuthProvider(),cur=auth.currentUser;let r;
     try{r=cur&&cur.isAnonymous?await cur.linkWithPopup(p):await auth.signInWithPopup(p)}
@@ -1678,8 +1777,8 @@ async function startStreetMap() {
  FX.stagger([$('header.home'),$('.tools'),$('#homeOpening'),$('#weekCard'),$('nav')],{y:18,gap:.06,delay:.1});
  hud();syncHeat();renderPages();renderEvents();
  if(location.hash==='#invite')toast('You were invited! Finish Week 1 and you both get +50');
- const invite=location.hash.match(/squad=([A-Za-z0-9]{6})/);
- if(invite){pendingCode=invite[1].toUpperCase();FEED.mode='squad';tab('feed');toast('Join the squad with code '+pendingCode)}
+ const invite=location.hash.match(/house=([A-Za-z0-9]{6})/);
+ if(invite){pendingCode=invite[1].toUpperCase();FEED.mode='house';tab('feed');toast('Join the house with code '+pendingCode)}
  $('#evBtn').onclick=()=>tab('events');
  $('#weekCard').onclick=openWeeklySubmission;
  $('#homeOpening').onclick=()=>openOpeningCheck(false);
@@ -1687,7 +1786,7 @@ async function startStreetMap() {
  else startStreetMap();
  names([CAP.me]);
  await Promise.all([loadCampaign(),loadCloudAccount()]);
- loadMemories();loadRedemptions();
+ loadMemories();loadRedemptions();loadProfile();
  subscribeFeed();subscribeSocial();syncPlayer();renderPages();renderEvents();cnnRestore().then(()=>renderPages());
 })();
 }

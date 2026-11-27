@@ -4,14 +4,14 @@
 import { createHash } from 'node:crypto';
 import { FieldValue } from 'firebase-admin/firestore';
 import { HttpError, db, gemini, requireUid, requireVerified } from './core.mjs';
-import { creditPool, squadOf } from './squads.mjs';
+import { creditPool, houseOf } from './houses.mjs';
 
 // Points economy (about 1.25 cents a point). Base points come from campaignWeeks/{n}.points,
 // set by commitment: 50 quick or free, 100 an outing, 200 a ticketed event or trip.
 const defaultPoints = 100;
 const featuredWeekMultiplier = 2;            // done during its own week
 const streakStep = 0.1, streakCap = 0.5;     // +10% per consecutive featured week, up to +50%
-const squadBonus = [1, 1.25, 1.5];           // index = squadmates who also stamped this First (capped at 2)
+const houseBonus = [1, 1.25, 1.5];           // index = housemates who also stamped this First (capped at 2)
 const maxImageSize = 1_000_000;              // base64 characters, about 750 KB of JPEG
 const maxAttemptsPerWeek = 12;
 const isImage = value => typeof value === 'string' && value.length > 256 &&
@@ -42,18 +42,18 @@ async function inspectSelfie(config, selfie) {
   return verdict;
 }
 
-// Housemates (same squad) who already stamped this First. The bonus is capped and each
+// Housemates (same house) who already stamped this First. The bonus is capped and each
 // account still needs its own verified email and selfie.
-async function squadmatesWithStamp(store, uid, week, code) {
+async function housematesWithStamp(store, uid, week, code) {
   try {
     if (!code) return 0;
-    const members = await store.collection('squadMembers').where('code', '==', code).limit(10).get();
+    const members = await store.collection('houseMembers').where('code', '==', code).limit(10).get();
     const others = members.docs.map(doc => doc.get('uid')).filter(other => other && other !== uid);
     if (!others.length) return 0;
     const stamps = await store.getAll(...others.map(other => store.doc(`openingAccounts/${other}/stamps/${week}`)));
     return stamps.filter(doc => doc.exists).length;
   } catch (error) {
-    console.warn('Squad bonus unavailable:', error.message);
+    console.warn('House bonus unavailable:', error.message);
     return 0;
   }
 }
@@ -107,8 +107,8 @@ export async function verifyWeeklyFirst({ auth, data }) {
     return { accepted: false, reason: String(verdict.reason || '').slice(0, 200) || fallback };
   }
 
-  const squad = await squadOf(store, uid);
-  const squadmates = await squadmatesWithStamp(store, uid, week, squad);
+  const house = await houseOf(store, uid);
+  const housemates = await housematesWithStamp(store, uid, week, house);
   const result = await store.runTransaction(async transaction => {
     const [own, used, current, player] = await transaction.getAll(stamp, usedPhoto, schedule, account);
     if (own.exists) return { accepted: true, already: true };
@@ -123,23 +123,23 @@ export async function verifyWeeklyFirst({ auth, data }) {
     const previous = player.get('streakWeek') === week - 1 ? (player.get('streak') ?? 0) : 0;
     const streak = featured ? previous + 1 : player.get('streak') ?? 0;
     const streakMultiplier = featured ? 1 + Math.min(streakCap, streakStep * (streak - 1)) : 1;
-    const squadMultiplier = squadBonus[Math.min(2, squadmates)];
-    const points = Math.round(base * (featured ? featuredWeekMultiplier : 1) * streakMultiplier * squadMultiplier / 5) * 5;
+    const houseMultiplier = houseBonus[Math.min(2, housemates)];
+    const points = Math.round(base * (featured ? featuredWeekMultiplier : 1) * streakMultiplier * houseMultiplier / 5) * 5;
 
     transaction.create(usedPhoto, { createdAt: FieldValue.serverTimestamp() });
-    transaction.create(stamp, { week, points, featured, squadmates, verifiedAt: FieldValue.serverTimestamp() });
+    transaction.create(stamp, { week, points, featured, housemates, verifiedAt: FieldValue.serverTimestamp() });
     transaction.set(account, {
       verifiedStamps: FieldValue.increment(1), firstPoints: FieldValue.increment(points),
       ...(featured ? { streak, streakWeek: week } : {})
     }, { merge: true });
-    creditPool(transaction, store, squad, uid, points);
+    creditPool(transaction, store, house, uid, points);
     if (keep === true) {
       transaction.set(store.doc(`memories/${uid}/photos/${week}`), { jpeg: bytes });
       transaction.set(store.doc(`memories/${uid}/items/${week}`), { week, title: config.title, takenAt: FieldValue.serverTimestamp() });
     }
     return {
       accepted: true, points, saved: keep === true,
-      breakdown: { base, featured, streak: featured ? streak : 0, streakMultiplier, squadmates, squadMultiplier }
+      breakdown: { base, featured, streak: featured ? streak : 0, streakMultiplier, housemates, houseMultiplier }
     };
   });
   delete result.already;

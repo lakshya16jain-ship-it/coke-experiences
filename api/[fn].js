@@ -5,12 +5,12 @@ import { startOpening, verifyOpening } from '../server/openings.mjs';
 import { verifyWeeklyFirst, getMemoryPhoto, deleteMemories } from '../server/firsts.mjs';
 import { issueEventTicket, redeemEventTicket } from '../server/events.mjs';
 import { redeemReward, fraudSignals } from '../server/rewards.mjs';
-import { createSquad, joinSquad, leaveSquad } from '../server/squads.mjs';
+import { createHouse, joinHouse, leaveHouse, saveProfile } from '../server/houses.mjs';
 
 const HANDLERS = {
   startOpening, verifyOpening, verifyWeeklyFirst, getMemoryPhoto, deleteMemories,
   issueEventTicket, redeemEventTicket, redeemReward, fraudSignals,
-  createSquad, joinSquad, leaveSquad
+  createHouse, joinHouse, leaveHouse, saveProfile
 };
 
 export const config = { maxDuration: 60 };
