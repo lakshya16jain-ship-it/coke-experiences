@@ -31,7 +31,15 @@ jobs:
           cp public/icons/icon-512.png assets/icon-foreground.png
           npx @capacitor/assets generate --android --iconBackgroundColor '#E3001B' --splashBackgroundColor '#E3001B'
       - run: npx cap sync android
-      - run: cd android && ./gradlew assembleDebug
+      - name: Build the APK
+        run: |
+          cd android
+          set -o pipefail
+          ./gradlew assembleDebug --no-daemon --stacktrace 2>&1 | tee ../gradle.log || {
+            # Surface the failure as public annotations (job logs need a GitHub login to read).
+            grep -E "What went wrong|error:|Error:|FAILURE|Could not|> " ../gradle.log | grep -v "^> Task" | head -25 | while IFS= read -r line; do echo "::error title=Gradle::$line"; done
+            exit 1
+          }
       - run: cp android/app/build/outputs/apk/debug/app-debug.apk coca-cola-experiences.apk
       - uses: actions/upload-artifact@v4
         with: { name: coca-cola-experiences-apk, path: coca-cola-experiences.apk }
