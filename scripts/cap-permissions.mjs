@@ -15,8 +15,8 @@ const plist = 'ios/App/App/Info.plist';
 if (existsSync(plist)) {
   let x = readFileSync(plist, 'utf8');
   const keys = {
-    NSCameraUsageDescription: 'Coca-Cola Experiences uses the camera for your weekly First selfie and to record a DrinkNN opening check. Photos and clips you submit are sent to our verification service, which uses Google Gemini.',
-    NSMicrophoneUsageDescription: 'Coca-Cola Experiences records the opening sound during a DrinkNN check. The sound is sent with the clip to our verification service.',
+    NSCameraUsageDescription: 'Coca-Cola Experiences uses the camera for your weekly First selfie and to film an optional DrinkNN video of you enjoying a Coke. Photos and clips you submit are sent to our verification service, which uses Google Gemini.',
+    NSMicrophoneUsageDescription: 'Coca-Cola Experiences records sound with your optional DrinkNN video. It is sent with the clip to our verification service and never posted.',
     NSLocationWhenInUseUsageDescription: 'Coca-Cola Experiences shows where you are on the map when you tap the location button.',
     NSPhotoLibraryAddUsageDescription: 'Coca-Cola Experiences saves your recap videos and story cards to your photo library when you ask it to.'
   };

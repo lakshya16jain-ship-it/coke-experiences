@@ -299,16 +299,9 @@ let F=null;
 const drinkNNDemo = new URLSearchParams(location.search).get('demo') === 'drinknn';
 function openDrinkNNDemo() { openOpeningCheck(true); }
 
-// Opening rewards use a continuous camera and microphone recording.
-const OPENING_FORMATS = [
-  ['can', 'Can', 'Keep the tab in frame.'],
-  ['pet', 'Plastic bottle', 'Keep the cap and tamper ring in frame.'],
-  ['glass', 'Glass bottle', 'Keep the cap in frame as you remove it.'],
-  ['other', 'Other sealed package', 'Keep the original seal in frame.']
-];
-
+// DrinkNN (optional bonus): a short live video of you enjoying a Coca-Cola. No package or seal steps.
 function openOpeningCheck(demo = false) {
-  F = { opening: true, demo, pkg: 'pet' };
+  F = { opening: true, demo, pkg: 'still' };
   $('#flow').classList.add('show');
   $('#flow').classList.add('opening');
   showOpeningSetup(F);
@@ -316,23 +309,16 @@ function openOpeningCheck(demo = false) {
 }
 
 function showOpeningSetup(check) {
-  $('#flowT').textContent = check.demo ? 'DrinkNN practice' : 'Open a Coke';
+  $('#flowT').textContent = check.demo ? 'DrinkNN practice' : 'Enjoy a Coke';
   $('#dots').replaceChildren();
   view(`<div class="opening-setup">
-    <h2>Show the label and seal</h2>
-    <p>Wait for the opening prompt, then open the package in frame.</p>
-    <div class="row" style="flex-wrap:wrap;gap:8px">${OPENING_FORMATS.map(([id, label]) =>
-      `<button class="btn sm ghost" data-opening-format="${id}" aria-pressed="${check.pkg === id}">${label}</button>`
-    ).join('')}</div>
-    <p class="note">${OPENING_FORMATS.find(([id]) => id === check.pkg)[2]}</p>
+    <h2>Film yourself enjoying a Coke</h2>
+    <p>A few seconds is enough: keep your drink in view and take a sip when we say so.</p>
     <p class="note">${check.demo
-      ? 'Try live camera and microphone feedback. This practice check stays on your device.'
-      : 'Earn 10 points for a verified opening. Your short recording, including sound, is sent to our verification service and processed by Google Gemini.'}</p>
+      ? 'Try the live camera feedback. This practice video stays on your phone.'
+      : 'Optional bonus. Your short video is sent to our verification service and checked by Google Gemini. It is never posted.'}</p>
   </div>`);
-  $('#view').querySelectorAll('[data-opening-format]').forEach(button => {
-    button.onclick = () => { check.pkg = button.dataset.openingFormat; showOpeningSetup(check); };
-  });
-  acts('<button class="btn" id="openingStart">Start live check</button>');
+  acts('<button class="btn" id="openingStart">Start the video</button>');
   const start = $('#openingStart');
   start.disabled = !canLive();
   if (start.disabled) {
@@ -358,12 +344,11 @@ async function runOpeningCheck(check) {
     if (F !== check) return;
     if (!clip) { showOpeningSetup(check); return; }
     if (check.demo) {
-      const { sealedAt, heardAt } = check.liveSeq;
+      const { sealedAt } = check.liveSeq;
       showOpeningResult(check, {
-        title: 'Practice recording complete',
-        detail: (sealedAt == null ? 'The camera did not recognize a Coke package. ' : 'Coke detected. ') +
-          (heardAt == null ? 'No opening sound detected.' : 'Opening sound detected.') +
-          ' A reward requires the server to verify the visible seal transition.'
+        title: 'Practice video done',
+        detail: (sealedAt == null ? 'The camera didn’t spot a Coca-Cola. Keep your drink in view.' : 'Coca-Cola spotted.') +
+          ' In the real app, the server checks the video before any points are given.'
       });
       return;
     }
@@ -375,8 +360,8 @@ async function runOpeningCheck(check) {
 }
 
 async function submitOpeningCheck(check) {
-  $('#flowT').textContent = 'Verifying opening';
-  view('<p class="note" role="status">Checking the label and seal transition…</p>');
+  $('#flowT').textContent = 'Checking your video';
+  view('<p class="note" role="status">Checking your video…</p>');
   acts('');
   const clip = check.clip;
   if (clip.size > 3_000_000) {
@@ -395,10 +380,10 @@ async function submitOpeningCheck(check) {
     if (F !== check) return;
     check.clip = null;
     showOpeningResult(check, {
-      title: data.awarded === 10 ? '+10 points' : 'Opening unverified',
-      detail: data.awarded === 10
-        ? `You have ${fmt(data.balance)} verified opening points.`
-        : 'Use a freshly sealed Coke product and keep the entire opening in frame.'
+      title: data.awarded > 0 ? `+${data.awarded} points` : 'We couldn’t verify that one',
+      detail: data.awarded > 0
+        ? 'Nice. Your bonus is in.'
+        : (data.reason || 'Keep your Coca-Cola in view and take a sip on camera, all in one go.')
     });
   } catch (error) {
     if (F !== check) return;
@@ -422,15 +407,15 @@ const canLive=()=>!!(navigator.mediaDevices&&navigator.mediaDevices.getUserMedia
 async function liveCheck(me){
  const pk=me.pkg||'can',pr=PROFILES[pk]||PROFILES.still,thing={can:'can',pet:'bottle',glass:'bottle',still:'bottle'}[pk]||'can';
  let stream;
- try{stream=await navigator.mediaDevices.getUserMedia({video:{facingMode:{ideal:'environment'},width:{ideal:me.opening?640:1280},height:{ideal:me.opening?480:720}},audio:{echoCancellation:false,noiseSuppression:false,autoGainControl:false}})}
+ try{stream=await navigator.mediaDevices.getUserMedia({video:{facingMode:{ideal:me.opening?'user':'environment'},width:{ideal:me.opening?640:1280},height:{ideal:me.opening?480:720}},audio:{echoCancellation:false,noiseSuppression:false,autoGainControl:false}})}
  catch(e){toast(e&&e.name==='NotAllowedError'?'Camera and microphone are blocked. Allow them in your browser, or choose a video':'The camera can’t open here. Choose a video instead');return null}
  if(F!==me){stream.getTracks().forEach(t=>t.stop());return null}
  $('#flowT').textContent='DrinkNN live';
  view(`<video id="lv" autoplay playsinline muted></video><div class="live">
   <div class="lv-top"><span class="lv-rec"><i></i><b id="lvT">0.0 s</b></span><span class="sp"></span><span class="lv-chip" id="lvC">${CNN.model?'Coca-Cola: looking':'Loading model'}</span><span class="lv-chip" id="lvA">${pr.dsp?'Listening':'No sound needed'}</span></div>
   <div class="lv-bar"><i id="lvP"></i></div><span class="sp"></span>
-  <div class="lv-say" id="lvS">Hold the sealed ${thing} in frame</div>
-  <div class="lv-steps"><span id="ls0" class="on">Sealed</span><span id="ls1">Open</span><span id="ls2">${me.opening?'Hold':'Pour'}</span></div></div>`);
+  <div class="lv-say" id="lvS">${me.opening?'Hold your Coke in view':'Hold the sealed '+thing+' in frame'}</div>
+  <div class="lv-steps">${me.opening?'<span id="ls0" class="on">In view</span><span id="ls1">Sip</span><span id="ls2">Done</span>':'<span id="ls0" class="on">Sealed</span><span id="ls1">Open</span><span id="ls2">Pour</span>'}</div></div>`);
  acts('<button class="btn" id="a1">Done</button><button class="btn ghost" id="a2">Cancel</button>');
  const v=$('#lv');v.srcObject=stream;try{await v.play()}catch(e){}
  const mime=['video/webm;codecs=vp8,opus','video/webm','video/mp4'].find(t=>MediaRecorder.isTypeSupported&&MediaRecorder.isTypeSupported(t))||'';
@@ -465,8 +450,8 @@ async function liveCheck(me){
    if(CNN.model&&now-lastCnn>250&&v.videoWidth){lastCnn=now;const s=Math.min(v.videoWidth,v.videoHeight);
     g2.drawImage(v,(v.videoWidth-s)/2,(v.videoHeight-s)/2,s,s,0,0,224,224);
     const coke=P(cnnPredict(cv),'coke');if(coke>.6){hits++;if(hits===2&&sealedAt==null)sealedAt=el}const c=$('#lvC');c.textContent='Coca-Cola '+Math.round(coke*100)+'%';c.classList.toggle('ok',coke>.6)}
-   if(stage===0&&(hits>=2||(me.opening?el>3:!CNN.model&&el>1.5)))setStage(1,pr.dsp?`Open it now. We’re listening for the ${pk==='can'?'psst':pk==='glass'?'pop':'hiss'}`:'Open it now');
-   if(stage===1&&(heard||(!pr.dsp&&now-stageAt>1500)))setStage(2,me.opening?'Show the opened seal':pk==='still'?'Pour some or take a sip':'Pour some into a glass');
+   if(stage===0&&(hits>=2||(me.opening?el>2.5:!CNN.model&&el>1.5)))setStage(1,me.opening?'Take a sip now':pr.dsp?`Open it now. We’re listening for the ${pk==='can'?'psst':pk==='glass'?'pop':'hiss'}`:'Open it now');
+   if(stage===1&&(me.opening?now-stageAt>3000:(heard||(!pr.dsp&&now-stageAt>1500))))setStage(2,me.opening?'Lower it. Nearly done':pk==='still'?'Pour some or take a sip':'Pour some into a glass');
    if(el>=MAX||(stage===2&&el>=MIN&&now-stageAt>2000)){finish(true);return}
    raf=requestAnimationFrame(loop)};
   raf=requestAnimationFrame(loop);

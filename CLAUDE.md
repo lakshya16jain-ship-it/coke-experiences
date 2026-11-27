@@ -48,3 +48,5 @@ Phone number + SMS code (Firebase phone auth, invisible reCAPTCHA), email as fal
 ## Phase log
 
 - **Phase 1 (households):** phone sign-up, profile (first name, arrival month, campus), houses with a House Captain, 2–8 size, one house per user, "squad" renamed to "house" everywhere, House vs House boards (campus, city, national) plus personal ranks.
+- **Brand decision (user, 2026-11-27):** use the official Coca-Cola script logo (`public/brand/coca-cola-logo-white.svg`, from Wikimedia Commons, public domain in the US). This overrides the brief's "no logo"; still no ribbon or contour bottle drawn by us.
+- **DrinkNN (user, 2026-11-27):** never ask users to show the label or seal. DrinkNN is an optional video of the user enjoying a Coca-Cola (a visible sip of an identifiable Coca-Cola product); it cannot prove purchase, so receipts carry purchase points. See `docs/` AI implementation plan principles: no identity matching, no brand from red colour alone.
