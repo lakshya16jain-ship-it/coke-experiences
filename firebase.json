@@ -4,14 +4,5 @@
       "emailPassword": true
     }
   },
-  "hosting": {
-    "public": "public",
-    "ignore": ["firebase.json", "**/.*", "**/node_modules/**", "firebase-config.example.js"],
-    "headers": [
-      { "source": "**/*.@(js|json|txt|jpg)", "headers": [{ "key": "Cache-Control", "value": "public, max-age=3600" }] }
-    ]
-  },
-  "firestore": { "rules": "firestore.rules", "indexes": "firestore.indexes.json" },
-  "storage": { "rules": "storage.rules" },
-  "functions": [{ "source": "functions", "codebase": "default", "runtime": "nodejs20" }]
+  "firestore": { "rules": "firestore.rules", "indexes": "firestore.indexes.json" }
 }

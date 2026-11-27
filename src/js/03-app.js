@@ -1472,13 +1472,31 @@ async function firebaseConfig() {
     return null;
   }
 }
+// Server calls go to the Vercel API (/api/<name>). Same shape as Firebase callables: resolves {data},
+// rejects with an Error whose code is 'functions/<code>'. Native and local builds set window.CCE_API_BASE.
+function apiBase(){
+ const base=window.CCE_API_BASE||'';
+ if(!base||/\.vercel\.app$/.test(location.hostname)||location.origin===base)return '';
+ return base.replace(/\/$/,'');
+}
+function apiCall(name,token){
+ return async data=>{
+  const headers={'Content-Type':'application/json'},bearer=await token();
+  if(bearer)headers.Authorization='Bearer '+bearer;
+  let response;
+  try{response=await fetch(apiBase()+'/api/'+encodeURIComponent(name),{method:'POST',headers,body:JSON.stringify({data:data??null}),signal:AbortSignal.timeout(70_000)})}
+  catch(error){const e=new Error(error?.name==='TimeoutError'?'The check took too long. Try again.':'Couldn’t reach the server. Check your connection.');e.code=error?.name==='TimeoutError'?'functions/deadline-exceeded':'functions/unavailable';throw e}
+  let body=null;try{body=await response.json()}catch(error){}
+  if(!response.ok||body?.error){const e=new Error(body?.error?.message||'Something went wrong. Try again.');e.code='functions/'+(body?.error?.code||'internal');throw e}
+  return {data:body.result};
+ };
+}
 function loadFirebaseScript(src){return new Promise((ok,no)=>{const t=document.createElement('script');t.src=src;t.onload=ok;t.onerror=()=>no(new Error('Couldn’t load '+src));document.head.appendChild(t)})}
 async function firebaseCaps(config){
  const B='https://cdn.jsdelivr.net/npm/firebase@10.14.1/';
  try{
-  for(const f of ['firebase-app-compat.js','firebase-auth-compat.js','firebase-firestore-compat.js','firebase-storage-compat.js','firebase-functions-compat.js'])await loadFirebaseScript(B+f);
+  for(const f of ['firebase-app-compat.js','firebase-auth-compat.js','firebase-firestore-compat.js','firebase-storage-compat.js'])await loadFirebaseScript(B+f);
   const app=firebase.initializeApp(config),auth=firebase.auth(),fs=firebase.firestore();
-  const fns=app.functions(window.FIREBASE_REGION||'northamerica-northeast1');
   await new Promise(r=>{const off=auth.onAuthStateChanged(()=>{off();r()})});
   if(auth.currentUser?.isAnonymous)await auth.signOut();
   const saveProfile=u=>u&&u.displayName?fs.doc('profiles/'+u.uid).set({uid:u.uid,name:u.displayName,ts:Date.now()},{merge:true}).catch(()=>{}):null;
@@ -1504,7 +1522,7 @@ async function firebaseCaps(config){
     catch(e){if(e.code==='auth/credential-already-in-use'&&e.credential)r=await auth.signInWithCredential(e.credential);else throw e}
     await saveProfile(r.user);return r.user}};
   const assets=config.storageBucket?{upload:async blob=>{const ref=firebase.storage().ref('posts/'+auth.currentUser.uid+'/'+Date.now()+'.jpg');await ref.put(blob,{contentType:blob.type||'image/jpeg'});return{id:await ref.getDownloadURL()}}}:null;
-  CAP.backend='firebase';CAP.fn=name=>fns.httpsCallable(name);
+  CAP.backend='firebase';CAP.fn=name=>apiCall(name,()=>auth.currentUser?auth.currentUser.getIdToken():null);
   return [fs,user,assets]}
  catch(e){console.error(e);return [null,null,null]}}
 const imgSrc=v=>!v?'':/^https:\/\/firebasestorage\.googleapis\.com\//.test(v)?v:/^seed\/[a-z0-9_-]+\.jpg$/.test(v)?v:/^[A-Za-z0-9_-]+$/.test(v)?'/_blob/'+v:'';
