@@ -10,6 +10,7 @@
     "deploy": "npm run build && npx --yes firebase-tools deploy",
     "seed": "node scripts/seed.mjs",
     "make-staff": "node scripts/make-staff.mjs",
+    "schedule": "node scripts/schedule.mjs",
     "cap:android": "npm run build && npx cap add android && node scripts/cap-permissions.mjs && npx cap sync android",
     "cap:ios": "npm run build && npx cap add ios && node scripts/cap-permissions.mjs && npx cap sync ios",
     "cap:permissions": "node scripts/cap-permissions.mjs"
@@ -19,6 +20,8 @@
     "@capacitor/cli": "^7.0.0",
     "@capacitor/core": "^7.0.0",
     "@capacitor/android": "^7.0.0",
-    "@capacitor/ios": "^7.0.0"
+    "@capacitor/ios": "^7.0.0",
+    "@capacitor/filesystem": "^7.0.0",
+    "@capacitor/share": "^7.0.0"
   }
 }

@@ -7,7 +7,7 @@ const ICON={check:'<svg viewBox="0 0 24 24" width="16" height="16" fill="none" s
  cheersOn:'<svg viewBox="0 0 24 24" fill="currentColor" stroke="currentColor" stroke-width="2"><path d="M7 3h5l-1 9H8zM13 5h5l-1 9h-3"/><path d="M9.5 12v6M15.5 14v5M7 21h5M13 21h5" fill="none"/></svg>',
  cmt:'<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M4 5h16v11H9l-5 4z"/></svg>'};
 // ---------- state ----------
-const DEF={pts:1240,done:11,week:12,streak:4,weekDone:false,spots:[],heat:false,onb:true,share:true,entries:0,receipts:[],myPosts:[],invites:0,aiOk:true,board:true,coarse:true,family:false,squad:'',friends:[],rsvp:[],doorIn:[],togetherWk:0,squadOnly:false,sqPts:true,nudgeOk:true,rsvpVis:true,liveVis:true};
+const DEF={pts:1240,done:11,week:12,streak:4,weekDone:false,spots:[],heat:false,onb:true,share:true,entries:0,receipts:[],myPosts:[],invites:0,aiOk:true,board:true,coarse:true,family:false,squad:'',friends:[],rsvp:[],doorIn:[],togetherWk:0,squadOnly:false,sqPts:true,nudgeOk:true,rsvpVis:true,liveVis:true,keepMem:true};
 let S;try{S=Object.assign({},DEF,JSON.parse(localStorage.getItem('cce2')||'{}'))}catch(e){S={...DEF}}
 function demoCampaignWeek(now = new Date()) {
   const date = new Intl.DateTimeFormat('en-CA', {
@@ -26,7 +26,7 @@ const toast=m=>{const t=$('#toast');t.textContent=m;t.classList.add('show');clea
 const fmt=n=>Number(n).toLocaleString('en-CA');
 function hud(){
   $('#pts').textContent=fmt(CAP.fn?(CAP.verifiedBalance??0):S.pts);
-  $('#streak').textContent=S.streak;
+  $('#streak').textContent=CAP.fn?(CAP.streak??0):S.streak;
   const card=$('#weekCard');
   const week=CAP.fn?CAP.activeWeek:S.week;
   const first=firstForWeek(week);
@@ -35,6 +35,7 @@ function hud(){
     card.querySelector('.t').textContent=first;
     card.querySelector('[data-week-description]').textContent='Week '+week+' · Brampton';
     card.setAttribute('aria-label','Week '+week+': '+first);
+    const pts=card.querySelector('.pts');if(pts)pts.textContent='+'+pointsForWeek(week)*2+' pts, 2× this week';
   }
 }
 const abs=p=>new URL(p,location.href).href;
@@ -106,4 +107,13 @@ const FIRST_EVIDENCE = [
   "The one-year celebration gathering or venue"
 ];
 const evidenceForWeek=week=>FIRST_EVIDENCE[week-1];
+// Base points by time and money committed: 50 quick or free, 100 an outing, 200 a ticketed event or trip.
+// Doubled when done in its own week. scripts/schedule.mjs publishes these to the server.
+const FIRST_POINTS = [
+  50,50,50,100,100,100,100,100,50,50,50,50,100,
+  50,50,100,200,100,100,100,50,50,100,100,100,100,
+  100,100,200,100,100,100,100,50,100,50,100,50,200,
+  100,100,200,200,50,100,100,50,50,200,100,200,200
+];
+const pointsForWeek=week=>FIRST_POINTS[week-1]??100;
 

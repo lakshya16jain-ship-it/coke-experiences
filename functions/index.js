@@ -31,3 +31,5 @@ Object.assign(exports, require('./openings'));
 Object.assign(exports, require('./events'));
 
 Object.assign(exports, require('./firsts'));
+
+exports.redeemReward = require('./rewards').redeemReward;

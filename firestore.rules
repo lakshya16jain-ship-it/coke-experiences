@@ -28,6 +28,14 @@ service cloud.firestore {
     match /openingAccounts/{uid}/stamps/{week} {
       allow read: if signedIn() && me() == uid;
     }
+    // Reward codes, created only by redeemReward.
+    match /redemptions/{id} {
+      allow read: if ownsDoc();
+    }
+    // Digital Memories: written only by verifyWeeklyFirst. Photos stay in Storage behind getMemoryPhoto.
+    match /memories/{uid}/items/{week} {
+      allow read: if signedIn() && me() == uid;
+    }
 
     match /profiles/{uid} {
       allow read: if signedIn();

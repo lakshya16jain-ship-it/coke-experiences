@@ -1,6 +1,6 @@
 # Coca-Cola Experiences
 
-Coca-Cola Experiences is a mobile loyalty app for newcomers to Canada. The Passport contains 52 weekly activities. A qualifying receipt and activity photo can earn a stamp. DrinkNN is a separate live camera-and-microphone check that awards 10 points for a verified opening.
+Coca-Cola Experiences is a mobile loyalty app for newcomers to Canada. The Passport contains 52 weekly activities. A live selfie of the user doing the activity, verified by Gemini, earns a stamp and 100 points. Verified selfies can be kept as private Digital Memories and turned into a recap video on the phone. DrinkNN is a separate live camera-and-microphone check that awards 10 points for a verified opening.
 
 This project was developed for Wilfrid Laurier University BU111 Live Case #6. It is an independent student project.
 
@@ -42,9 +42,9 @@ The web bundle runs inside Capacitor. Expo Go does not run this project.
 
 1. Authenticate the Firebase CLI using `npx firebase-tools login`. Select the intended Firebase project with `npx firebase-tools use --add`.
 2. Register a Firebase web app, create Firestore, and enable Email/Password Authentication. Enable Google if using account linking through Google. Firebase Hosting supplies web configuration on its default domains. For native or other origins, copy `public/firebase-config.example.js` to `public/firebase-config.js` with the project's public web config.
-3. For a connected test deployment, use a Blaze project for Cloud Functions. Provision Cloud Storage if enabling feed photos. Install dependencies in `functions/`.
+3. For a connected test deployment, use a Blaze project for Cloud Functions. Provision Cloud Storage: Memories and feed photos use it. Set `storageBucket` in `public/firebase-config.js` to the bucket shown in the Firebase console. Install dependencies in `functions/`.
 4. Set `DRINKNN_GEMINI_API_KEY` via `npx firebase-tools functions:secrets:set DRINKNN_GEMINI_API_KEY`. Set `DRINKNN_GEMINI_MODEL` in `functions/.env.<project-id>` to a Gemini model available to your project that accepts video and structured JSON output. Keep the key in Secret Manager.
-5. Deploy with `npm run deploy -- --only auth,hosting,firestore,functions`. Include Storage rules if the bucket is configured. Before public access, add abuse controls for paid verification calls and review Firebase and Gemini data-processing terms.
+5. Deploy with `npm run deploy -- --only auth,hosting,firestore,functions,storage`. Publish the weekly schedule with `GOOGLE_APPLICATION_CREDENTIALS=./service-account.json npm run schedule`. Before public access, add abuse controls for paid verification calls and review Firebase and Gemini data-processing terms.
 6. Open the app, create an account, and follow the email verification link. This account owns the persistent cloud balance, verified stamps, and privacy preferences.
 
 ### Configure the campaign
@@ -53,12 +53,12 @@ Use trusted admin tooling to write the following collections. Clients can read t
 
 | Collection | Document fields |
 | --- | --- |
-| `campaignWeeks/{1..52}` | `enabled`, `title`, `evidence`, epoch-millisecond `opensAt` and `closesAt`, `firstPurchaseDate` and `lastPurchaseDate` as local ISO dates |
+| `campaignWeeks/{1..52}` | `enabled`, `title`, `evidence`, epoch-millisecond `opensAt` and `closesAt`. `npm run schedule` writes all 52 from `src/js/01-core.js` |
 | `campaignEvents/{id}` | `enabled`, `title`, `where`, `description`, `capacity`, `points`, epoch-millisecond `opensAt` and `closesAt`, optional known map `pin` |
 
 The Passport calendar and evidence prompts are in `src/js/01-core.js`. Local preview assumes the campaign began Monday, September 7, 2026 in Toronto, making November 26 Week 12. A connected app uses the Firestore schedule. Verify overlapping schedule windows and approved venue details before publishing.
 
-For each First, the server checks the activity evidence and the dated qualifying receipt. It checks for a reused transaction and records one stamp per account and week. A production retailer integration should provide transaction identifiers directly when available. Staff issue event check-ins using a short-lived QR ticket, with redemption recorded transactionally.
+For each First, the app takes a live selfie with the camera (not the photo library). The `verifyWeeklyFirst` function asks Gemini whether a person is visible, the activity matches, and the image is a genuine camera photo rather than a screenshot, screen, print or generated image. It rejects reused photos, limits attempts to 12 per week, and records one stamp and 100 points per account and week. If the user opts in, the verified selfie is saved to `memories/{uid}/week-{n}.jpg` in Cloud Storage. Memories are read and deleted only through the `getMemoryPhoto` and `deleteMemories` functions, so no client Storage rule exposes them. The recap video is rendered on the phone with a canvas and `MediaRecorder` and shared through the Capacitor Share plugin. Staff issue event check-ins using a short-lived QR ticket, with redemption recorded transactionally.
 
 ## Repository layout
 

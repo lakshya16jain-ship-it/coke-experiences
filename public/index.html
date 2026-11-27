@@ -362,6 +362,15 @@ body{background:var(--bg)}
 .account-panel .account-info{margin-top:23px;padding-top:18px;border-top:1px solid #e3d2ce}
 .account-panel .account-info p{margin:4px 0 9px}
 .account-panel p:empty{display:none}
+/* Digital Memories */
+.mem-grid{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:6px}
+.mem{position:relative;aspect-ratio:1;border:0;padding:0;border-radius:10px;overflow:hidden;background:var(--fill);cursor:pointer}
+.mem img{width:100%;height:100%;object-fit:cover;display:block}
+.mem span{position:absolute;left:6px;bottom:6px;padding:2px 7px;border-radius:8px;background:rgba(0,0,0,.6);color:#fff;font-size:11px;font-weight:600}
+button.stamp{border:0;background:none;font:inherit;padding:0;cursor:pointer;color:var(--sec)}
+button.stamp.done,button.stamp.now{color:var(--ink)}
+.stamp small{display:block;margin-top:3px;font-size:10px;font-weight:600;color:var(--red)}
+.stamp.done small{color:var(--mute)}
 </style>
 <script src="firebase-config.js"></script>
 </head>
@@ -422,7 +431,7 @@ const ICON={check:'<svg viewBox="0 0 24 24" width="16" height="16" fill="none" s
  cheersOn:'<svg viewBox="0 0 24 24" fill="currentColor" stroke="currentColor" stroke-width="2"><path d="M7 3h5l-1 9H8zM13 5h5l-1 9h-3"/><path d="M9.5 12v6M15.5 14v5M7 21h5M13 21h5" fill="none"/></svg>',
  cmt:'<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M4 5h16v11H9l-5 4z"/></svg>'};
 // ---------- state ----------
-const DEF={pts:1240,done:11,week:12,streak:4,weekDone:false,spots:[],heat:false,onb:true,share:true,entries:0,receipts:[],myPosts:[],invites:0,aiOk:true,board:true,coarse:true,family:false,squad:'',friends:[],rsvp:[],doorIn:[],togetherWk:0,squadOnly:false,sqPts:true,nudgeOk:true,rsvpVis:true,liveVis:true};
+const DEF={pts:1240,done:11,week:12,streak:4,weekDone:false,spots:[],heat:false,onb:true,share:true,entries:0,receipts:[],myPosts:[],invites:0,aiOk:true,board:true,coarse:true,family:false,squad:'',friends:[],rsvp:[],doorIn:[],togetherWk:0,squadOnly:false,sqPts:true,nudgeOk:true,rsvpVis:true,liveVis:true,keepMem:true};
 let S;try{S=Object.assign({},DEF,JSON.parse(localStorage.getItem('cce2')||'{}'))}catch(e){S={...DEF}}
 function demoCampaignWeek(now = new Date()) {
   const date = new Intl.DateTimeFormat('en-CA', {
@@ -441,7 +450,7 @@ const toast=m=>{const t=$('#toast');t.textContent=m;t.classList.add('show');clea
 const fmt=n=>Number(n).toLocaleString('en-CA');
 function hud(){
   $('#pts').textContent=fmt(CAP.fn?(CAP.verifiedBalance??0):S.pts);
-  $('#streak').textContent=S.streak;
+  $('#streak').textContent=CAP.fn?(CAP.streak??0):S.streak;
   const card=$('#weekCard');
   const week=CAP.fn?CAP.activeWeek:S.week;
   const first=firstForWeek(week);
@@ -450,6 +459,7 @@ function hud(){
     card.querySelector('.t').textContent=first;
     card.querySelector('[data-week-description]').textContent='Week '+week+' · Brampton';
     card.setAttribute('aria-label','Week '+week+': '+first);
+    const pts=card.querySelector('.pts');if(pts)pts.textContent='+'+pointsForWeek(week)*2+' pts, 2× this week';
   }
 }
 const abs=p=>new URL(p,location.href).href;
@@ -521,6 +531,15 @@ const FIRST_EVIDENCE = [
   "The one-year celebration gathering or venue"
 ];
 const evidenceForWeek=week=>FIRST_EVIDENCE[week-1];
+// Base points by time and money committed: 50 quick or free, 100 an outing, 200 a ticketed event or trip.
+// Doubled when done in its own week. scripts/schedule.mjs publishes these to the server.
+const FIRST_POINTS = [
+  50,50,50,100,100,100,100,100,50,50,50,50,100,
+  50,50,100,200,100,100,100,50,50,100,100,100,100,
+  100,100,200,100,100,100,100,50,100,50,100,50,200,
+  100,100,200,200,50,100,100,50,50,200,100,200,200
+];
+const pointsForWeek=week=>FIRST_POINTS[week-1]??100;
 
 // ---------- world ----------
 const WW=2000,WH=2400,MPP=5; // metres per world px
@@ -1195,71 +1214,298 @@ function openAccount() {
   };
 }
 
-function openWeeklySubmission() {
-  if (CAP.fn && !CAP.activeWeek) { toast('There is no First open for verification.'); return; }
-  if (CAP.fn && !CAP.user?.verified?.()) { toast('Verify your email from Me → Account before submitting.'); return; }
-  const week = CAP.fn ? CAP.activeWeek : S.week;
-  const check = { week, files: {} };
+// Weekly First: a live selfie taken in the app, verified by Gemini on the server.
+// Live capture (not the photo library) keeps people from submitting saved or downloaded pictures.
+const SELFIE = { stream: null };
+function stopSelfieCamera() {
+  if (SELFIE.stream) SELFIE.stream.getTracks().forEach(track => track.stop());
+  SELFIE.stream = null;
+}
+
+// Any First can be done at any time. Doing it in its own (featured) week doubles the points.
+const expectedPoints = week => pointsForWeek(week) * (week === CAP.activeWeek ? 2 : 1);
+function openWeeklySubmission(week = CAP.activeWeek) {
+  if (typeof week !== 'number') week = CAP.activeWeek;
+  if (!week) { toast('Pick a First from your Passport.'); tab('passport'); return; }
+  if (!CAP.user?.verified?.()) { toast('Verify your email from Me → Account before submitting.'); return; }
+  if (CAP.stamps?.has(week)) { toast('Week ' + week + ' is already stamped.'); return; }
+  const check = { week, facing: 'user', photo: null, keep: S.keepMem !== false };
   F = check;
   $('#flow').classList.add('show');
-  $('#flowT').textContent = firstForWeek(week);
+  $('#flowT').textContent = firstForWeek(check.week);
   $('#dots').replaceChildren();
-  view(`<div style="padding:18px;width:100%"><p>${esc(evidenceForWeek(week))}.</p>
-    <p>Provide an activity photo and a dated receipt for a qualifying Coca-Cola, Coke Zero, Sprite, or Monster purchase.</p>
-    <p class="note">Both photos are sent to our verification service and processed by Google Gemini. Cover unrelated personal details.</p>
-    <p id="weeklyStatus" role="status"></p></div>`);
-  acts('<button class="btn ghost" id="weeklyActivity">Choose activity photo</button><button class="btn ghost" id="weeklyReceipt">Choose receipt photo</button><button class="btn" id="weeklySend" disabled>Submit for verification</button>');
-  for (const [key, id, label] of [
-    ['activity', 'weeklyActivity', 'Activity photo selected'],
-    ['receipt', 'weeklyReceipt', 'Receipt photo selected']
-  ]) {
-    const button = $('#' + id);
-    button.onclick = async () => {
-      const file = await pickFile('image/*');
-      if (!file || F !== check) return;
-      check.files[key] = file;
-      button.textContent = label;
-      $('#weeklySend').disabled = !(check.files.activity && check.files.receipt);
-    };
-  }
-  $('#weeklySend').onclick = async () => {
-    const send = $('#weeklySend');
-    const status = $('#weeklyStatus');
-    send.disabled = true;
-    status.textContent = 'Checking your First and receipt…';
-    try {
-      const [activity, receipt] = await Promise.all(
-        ['activity', 'receipt'].map(async item => imageBase64(await shrink(check.files[item], 1100, .74)))
-      );
-      if (F !== check) return;
-      if (!CAP.fn) {
-        const text = await ocr(check.files.receipt);
-        if (F !== check) return;
-        status.textContent = /COCA[\s-]*COLA|COKE|SPRITE|MONSTER/i.test(text)
-          ? 'Qualifying product read. Connect an account to verify the activity and claim a stamp.'
-          : 'No qualifying product was read. Try a clearer receipt photo.';
-        send.disabled = false;
-        return;
-      }
-      const { data } = await CAP.fn('verifyWeeklyFirst')({ week, activity, receipt });
-      if (F !== check) return;
-      if (!data.accepted) {
-        status.textContent = data.reason;
-        send.disabled = false;
-        return;
-      }
-      CAP.stamps.add(week);
-      renderPages();
-      status.textContent = 'First verified. Your Passport is stamped.';
-      acts('<button class="btn" id="weeklyDone">Done</button>');
-      $('#weeklyDone').onclick = () => $('#flowX').click();
-    } catch (error) {
-      if (F !== check) return;
-      status.textContent = error.message;
-      send.disabled = false;
-    }
-  };
+  showSelfieIntro(check);
   $('#flowX').focus();
+}
+
+function showSelfieIntro(check) {
+  const featured = check.week === CAP.activeWeek;
+  view(`<div style="padding:18px;width:100%"><b style="font:700 22px var(--f)">Take a selfie doing it</b>
+    <p>Show yourself and the First in one shot: ${esc(evidenceForWeek(check.week))}.</p>
+    <p><b>+${expectedPoints(check.week)} pts</b> ${featured ? '(2× because it’s this week’s First)' : '· do it in its own week next time for 2×'}. Streak and squad bonuses are added on top.</p>
+    <p class="note">Your photo is sent to our verification service and checked by Google Gemini. Screenshots and saved pictures are rejected.</p>
+    <label class="row" style="gap:10px;margin-top:14px"><input type="checkbox" id="selfieKeep" ${check.keep ? 'checked' : ''}> <span>Save it to my Memories for my year recap. Only you can see it.</span></label></div>`);
+  $('#selfieKeep').onchange = event => { check.keep = event.target.checked; S.keepMem = check.keep; save(); };
+  acts('<button class="btn" id="selfieOpen">Open camera</button>');
+  $('#selfieOpen').onclick = () => startSelfieCamera(check);
+}
+
+async function startSelfieCamera(check) {
+  stopSelfieCamera();
+  if (!navigator.mediaDevices?.getUserMedia) {
+    // Fallback for webviews without getUserMedia: the capture attribute opens the camera directly.
+    const file = await pickFile('image/*', check.facing);
+    if (file && F === check) { check.photo = await shrink(file, 1280, .82); showSelfiePreview(check); }
+    return;
+  }
+  try {
+    SELFIE.stream = await navigator.mediaDevices.getUserMedia({
+      video: { facingMode: { ideal: check.facing }, width: { ideal: 1280 }, height: { ideal: 1280 } }, audio: false
+    });
+  } catch (error) {
+    toast(error?.name === 'NotAllowedError' ? 'Allow camera access to take your selfie.' : 'The camera couldn’t open.');
+    return;
+  }
+  if (F !== check) { stopSelfieCamera(); return; }
+  view(`<video id="selfieVideo" autoplay playsinline muted style="width:100%;height:100%;object-fit:cover;${check.facing === 'user' ? 'transform:scaleX(-1)' : ''}"></video>`);
+  const video = $('#selfieVideo');
+  video.srcObject = SELFIE.stream;
+  try { await video.play(); } catch (error) {}
+  acts('<button class="btn" id="selfieShoot">Take photo</button><button class="btn ghost" id="selfieFlip">Switch camera</button>');
+  $('#selfieFlip').onclick = () => { check.facing = check.facing === 'user' ? 'environment' : 'user'; startSelfieCamera(check); };
+  $('#selfieShoot').onclick = async () => {
+    if (!video.videoWidth) return;
+    const scale = Math.min(1, 1280 / Math.max(video.videoWidth, video.videoHeight));
+    const canvas = document.createElement('canvas');
+    canvas.width = Math.round(video.videoWidth * scale);
+    canvas.height = Math.round(video.videoHeight * scale);
+    const context = canvas.getContext('2d');
+    if (check.facing === 'user') { context.translate(canvas.width, 0); context.scale(-1, 1); }
+    context.drawImage(video, 0, 0, canvas.width, canvas.height);
+    stopSelfieCamera();
+    check.photo = await new Promise(resolve => canvas.toBlob(resolve, 'image/jpeg', .82));
+    if (F === check) showSelfiePreview(check);
+  };
+}
+
+function showSelfiePreview(check) {
+  if (check.photoUrl) URL.revokeObjectURL(check.photoUrl);
+  check.photoUrl = URL.createObjectURL(check.photo);
+  view(`<img src="${check.photoUrl}" alt="Your selfie" style="width:100%;height:100%;object-fit:cover"><p id="weeklyStatus" role="status" style="position:absolute;left:12px;right:12px;bottom:12px;margin:0;padding:10px 12px;border-radius:12px;background:rgba(0,0,0,.6)">Looks good?</p>`);
+  acts('<button class="btn" id="weeklySend">Submit for verification</button><button class="btn ghost" id="selfieRetake">Retake</button>');
+  $('#selfieRetake').onclick = () => startSelfieCamera(check);
+  $('#weeklySend').onclick = () => submitSelfie(check);
+}
+
+async function submitSelfie(check) {
+  const send = $('#weeklySend'), retake = $('#selfieRetake'), status = $('#weeklyStatus');
+  send.disabled = retake.disabled = true;
+  status.textContent = 'Checking your First…';
+  try {
+    const selfie = await imageBase64(check.photo);
+    const { data } = await CAP.fn('verifyWeeklyFirst')({ week: check.week, selfie, keep: check.keep });
+    if (F !== check) return;
+    if (!data.accepted) {
+      status.textContent = data.reason || 'We couldn’t verify this photo. Try another selfie.';
+      send.disabled = retake.disabled = false;
+      return;
+    }
+    CAP.stamps.add(check.week);
+    if (data.saved) MEM.items.set(check.week, { week: check.week, title: firstForWeek(check.week), takenAt: Date.now(), photo: check.photoUrl });
+    else URL.revokeObjectURL(check.photoUrl);
+    renderPages();
+    const b = data.breakdown;
+    const bonus = b ? [b.featured ? '2× this week' : '', b.streak > 1 ? b.streak + '-week streak ×' + b.streakMultiplier.toFixed(1) : '', b.squadmates ? 'squad ×' + b.squadMultiplier : ''].filter(Boolean).join(', ') : '';
+    status.textContent = `First verified. Your Passport is stamped${data.points ? ' and +' + data.points + ' pts added' : ''}${bonus ? ' (' + bonus + ')' : ''}.` +
+      (check.keep && data.saved === false ? ' The photo couldn’t be saved to Memories.' : '');
+    acts('<button class="btn" id="weeklyDone">Done</button>');
+    $('#weeklyDone').onclick = () => $('#flowX').click();
+  } catch (error) {
+    if (F !== check) return;
+    status.textContent = error.message;
+    send.disabled = retake.disabled = false;
+  }
+}
+
+// ---------- Digital Memories ----------
+// Verified selfies saved on the server. Photos come back through a function, so no public URL exists.
+const MEM = { items: new Map(), loaded: false };
+async function loadMemories() {
+  if (!CAP.db || !CAP.me) return;
+  try {
+    const snapshot = await CAP.db.collection('memories/' + CAP.me + '/items').get();
+    for (const doc of snapshot.docs) {
+      const week = doc.get('week');
+      if (!MEM.items.has(week)) MEM.items.set(week, { week, title: doc.get('title') || firstForWeek(week), takenAt: doc.get('takenAt')?.toMillis?.() ?? 0, photo: null });
+    }
+  } catch (error) { console.warn('Memories could not load', error); }
+  MEM.loaded = true;
+  renderPages();
+}
+async function memoryPhoto(item) {
+  if (item.photo) return item.photo;
+  item.pending ??= CAP.fn('getMemoryPhoto')({ week: item.week }).then(({ data }) => {
+    const bytes = Uint8Array.from(atob(data.photo), c => c.charCodeAt(0));
+    item.photo = URL.createObjectURL(new Blob([bytes], { type: 'image/jpeg' }));
+    return item.photo;
+  }).finally(() => { item.pending = null; });
+  return item.pending;
+}
+const sortedMemories = () => [...MEM.items.values()].sort((a, b) => a.week - b.week);
+function memoriesCard() {
+  const items = sortedMemories();
+  if (!items.length) return `<div class="card"><b>Memories</b><p style="margin:4px 0;color:var(--mute);font-size:14px">${MEM.loaded ? 'Your verified selfies collect here. At the end of each season, turn them into a recap video.' : 'Loading…'}</p></div>`;
+  return `<div class="card"><b>Memories</b><p style="margin:4px 0 10px;color:var(--mute);font-size:14px">${items.length} ${items.length === 1 ? 'moment' : 'moments'} saved. Only you can see them.</p>
+    <div class="mem-grid">${items.map(item => `<button class="mem" data-mem="${item.week}" aria-label="Week ${item.week}: ${esc(item.title)}"><img alt="" data-mem-img="${item.week}"><span>Wk ${item.week}</span></button>`).join('')}</div>
+    <button class="btn" id="memRecap" style="margin-top:12px" ${items.length < 2 ? 'disabled' : ''}>Make my recap video</button>
+    ${items.length < 2 ? '<small style="color:var(--mute)">Save at least two Firsts to make a recap.</small>' : ''}</div>`;
+}
+function wireMemories() {
+  document.querySelectorAll('[data-mem-img]').forEach(img => {
+    const item = MEM.items.get(+img.dataset.memImg);
+    if (item) memoryPhoto(item).then(url => { img.src = url; }).catch(() => { img.alt = 'Photo unavailable'; });
+  });
+  document.querySelectorAll('[data-mem]').forEach(button => button.onclick = () => openMemory(MEM.items.get(+button.dataset.mem)));
+  const recap = $('#memRecap');
+  if (recap) recap.onclick = makeRecap;
+}
+async function openMemory(item) {
+  if (!item) return;
+  sheet(`<span class="tag">Week ${item.week}</span><h3 id="shT">${esc(item.title)}</h3>${item.takenAt ? `<p style="margin:0 0 10px;color:var(--mute)">${new Date(item.takenAt).toLocaleDateString('en-CA', { month: 'long', day: 'numeric', year: 'numeric' })}</p>` : ''}
+    <img id="memBig" alt="Your Week ${item.week} selfie" style="width:100%;border-radius:14px;display:block;margin-bottom:12px;background:var(--fill);min-height:120px">
+    <button class="btn ghost" id="memDelete" style="color:#A80014">Remove from Memories</button><button class="btn" id="later" style="margin-top:10px">Done</button>`);
+  $('#later').onclick = closeSheet;
+  memoryPhoto(item).then(url => { const img = $('#memBig'); if (img) img.src = url; }).catch(() => {});
+  $('#memDelete').onclick = async () => {
+    $('#memDelete').disabled = true;
+    try {
+      await CAP.fn('deleteMemories')({ week: item.week });
+      if (item.photo) URL.revokeObjectURL(item.photo);
+      MEM.items.delete(item.week);
+      closeSheet(); renderPages(); toast('Removed from Memories. Your stamp stays.');
+    } catch (error) { $('#memDelete').disabled = false; toast(error.message); }
+  };
+}
+
+// Recap video: slides drawn on a canvas and recorded on the phone. Photos never leave the device to be rendered.
+function drawCover(context, image, width, height, zoom) {
+  const scale = Math.max(width / image.width, height / image.height) * zoom;
+  context.drawImage(image, (width - image.width * scale) / 2, (height - image.height * scale) / 2, image.width * scale, image.height * scale);
+}
+function wrapText(context, text, x, y, maxWidth, lineHeight) {
+  let line = '';
+  for (const word of String(text).split(' ')) {
+    if (line && context.measureText(line + word).width > maxWidth) { context.fillText(line.trim(), x, y); line = ''; y += lineHeight; }
+    line += word + ' ';
+  }
+  context.fillText(line.trim(), x, y);
+  return y;
+}
+async function makeRecap() {
+  if (!window.MediaRecorder || !HTMLCanvasElement.prototype.captureStream) { toast('This device can’t record a video. Update your browser or app.'); return; }
+  const items = sortedMemories();
+  const picks = items.length > 24 ? Array.from({ length: 24 }, (_, i) => items[Math.round(i * (items.length - 1) / 23)]) : items;
+  sheet(`<span class="tag">Recap</span><h3 id="shT">Making your recap</h3><p role="status" id="recapStatus">Loading your photos…</p><div class="bar"><i id="recapBar" style="width:0%"></i></div>`);
+  const status = $('#recapStatus'), bar = $('#recapBar');
+  let slides;
+  try {
+    slides = await Promise.all(picks.map(async item => ({ item, image: await loadImg(await memoryPhoto(item)) })));
+  } catch (error) { status.textContent = 'Some photos couldn’t load. Check your connection and try again.'; return; }
+
+  const W = 720, H = 1280, FPS = 30, font = 'system-ui, -apple-system, Segoe UI, Roboto, sans-serif';
+  const canvas = document.createElement('canvas'); canvas.width = W; canvas.height = H;
+  const context = canvas.getContext('2d');
+  const stamps = CAP.stamps?.size ?? items.length;
+  const seasons = [...new Set(items.map(item => FIRSTS[Math.min(3, Math.floor((item.week - 1) / 13))][0]))];
+  const timeline = [
+    { dur: 2.6, draw: t => {
+      context.fillStyle = '#E3001B'; context.fillRect(0, 0, W, H);
+      context.globalAlpha = Math.min(1, t * 2.5); context.fillStyle = '#fff'; context.textAlign = 'center';
+      context.font = `800 64px ${font}`; context.fillText('My first year', W / 2, H / 2 - 30); context.fillText('in Canada', W / 2, H / 2 + 46);
+      context.font = `500 32px ${font}`; context.fillText(seasons.join(' · '), W / 2, H / 2 + 130); context.globalAlpha = 1;
+    } },
+    ...slides.map(({ item, image }) => ({ dur: 2.4, draw: t => {
+      context.fillStyle = '#000'; context.fillRect(0, 0, W, H);
+      context.globalAlpha = Math.min(1, t * 4); drawCover(context, image, W, H, 1.04 + t * .06);
+      const shade = context.createLinearGradient(0, H * .6, 0, H); shade.addColorStop(0, 'rgba(0,0,0,0)'); shade.addColorStop(1, 'rgba(0,0,0,.75)');
+      context.fillStyle = shade; context.fillRect(0, H * .6, W, H * .4);
+      context.textAlign = 'left'; context.fillStyle = '#F5B21B'; context.font = `700 30px ${font}`; context.fillText('WEEK ' + item.week, 48, H - 170);
+      context.fillStyle = '#fff'; context.font = `800 52px ${font}`; wrapText(context, item.title, 48, H - 110, W - 96, 58);
+      context.globalAlpha = 1;
+    } })),
+    { dur: 3, draw: t => {
+      context.fillStyle = '#1D1416'; context.fillRect(0, 0, W, H); context.textAlign = 'center';
+      context.globalAlpha = Math.min(1, t * 3);
+      const rows = [[stamps, stamps === 1 ? 'First stamped' : 'Firsts stamped'], [items.length, items.length === 1 ? 'memory saved' : 'memories saved'], [fmt(CAP.verifiedBalance ?? 0), 'points earned']];
+      rows.forEach(([value, label], i) => {
+        const y = 400 + i * 240; context.fillStyle = '#F5B21B'; context.font = `800 110px ${font}`; context.fillText(String(value), W / 2, y);
+        context.fillStyle = '#fff'; context.font = `500 34px ${font}`; context.fillText(label, W / 2, y + 56);
+      });
+      context.globalAlpha = 1;
+    } },
+    { dur: 2.4, draw: t => {
+      context.fillStyle = '#E3001B'; context.fillRect(0, 0, W, H); context.textAlign = 'center'; context.fillStyle = '#fff';
+      context.globalAlpha = Math.min(1, t * 3); context.font = `800 56px ${font}`; context.fillText('Here’s to the next first.', W / 2, H / 2);
+      context.font = `700 32px ${font}`; context.fillText('Coca-Cola Experiences', W / 2, H - 120); context.globalAlpha = 1;
+    } }
+  ];
+  const total = timeline.reduce((sum, slide) => sum + slide.dur, 0);
+  const mime = ['video/mp4', 'video/webm;codecs=vp9', 'video/webm;codecs=vp8', 'video/webm'].find(type => MediaRecorder.isTypeSupported?.(type)) || '';
+  const stream = canvas.captureStream(FPS);
+  const recorder = new MediaRecorder(stream, { ...(mime ? { mimeType: mime } : {}), videoBitsPerSecond: 4_000_000 });
+  const chunks = [];
+  recorder.ondataavailable = event => { if (event.data?.size) chunks.push(event.data); };
+  const stopped = new Promise(resolve => { recorder.onstop = resolve; });
+  timeline[0].draw(0);
+  recorder.start(500);
+  status.textContent = 'Recording your recap. Keep this screen open.';
+  const start = performance.now();
+  await new Promise(resolve => {
+    const frame = now => {
+      const elapsed = (now - start) / 1000;
+      if (elapsed >= total) { resolve(); return; }
+      let offset = elapsed;
+      const slide = timeline.find(candidate => (offset -= candidate.dur) < 0) || timeline[timeline.length - 1];
+      slide.draw((offset + slide.dur) / slide.dur);
+      bar.style.width = Math.min(100, elapsed / total * 100) + '%';
+      requestAnimationFrame(frame);
+    };
+    requestAnimationFrame(frame);
+  });
+  recorder.stop();
+  await stopped;
+  stream.getTracks().forEach(track => track.stop());
+  const type = (recorder.mimeType || mime || 'video/webm').split(';')[0];
+  const blob = new Blob(chunks, { type });
+  const url = URL.createObjectURL(blob);
+  const filename = 'my-coca-cola-experiences-recap.' + (type === 'video/mp4' ? 'mp4' : 'webm');
+  sheet(`<span class="tag">Recap</span><h3 id="shT">Your recap is ready</h3><video src="${url}" controls playsinline style="width:70%;display:block;margin:0 auto 12px;border-radius:14px;background:#000"></video>
+    <button class="btn" id="recapShare">Save or share</button><button class="btn ghost" id="later" style="margin-top:10px">Done</button>`);
+  $('#later').onclick = () => { URL.revokeObjectURL(url); closeSheet(); };
+  $('#recapShare').onclick = () => saveOrShare(blob, filename, 'My first year in Canada');
+}
+
+// Native apps use the Capacitor Filesystem and Share plugins; browsers use the Web Share API or a download.
+async function saveOrShare(blob, filename, title) {
+  const plugins = window.Capacitor?.isNativePlatform?.() ? window.Capacitor.Plugins : null;
+  try {
+    if (plugins?.Filesystem && plugins?.Share) {
+      const data = await imageBase64(blob);
+      const { uri } = await plugins.Filesystem.writeFile({ path: filename, data, directory: 'CACHE' });
+      await plugins.Share.share({ title, files: [uri] });
+      return;
+    }
+    const file = new File([blob], filename, { type: blob.type });
+    if (navigator.canShare?.({ files: [file] })) { await navigator.share({ title, files: [file] }); return; }
+  } catch (error) {
+    if (error?.name === 'AbortError' || /cancel/i.test(error?.message || '')) return;
+    console.warn('Share failed', error);
+  }
+  const link = document.createElement('a');
+  link.href = URL.createObjectURL(blob); link.download = filename;
+  document.body.appendChild(link); link.click(); link.remove();
+  setTimeout(() => URL.revokeObjectURL(link.href), 10_000);
+  toast('Recap downloaded');
 }
 
 const CLOUD_PREFS = ['aiOk','board','coarse','family','share','squadOnly','sqPts','nudgeOk','rsvpVis','liveVis'];
@@ -1282,10 +1528,13 @@ async function loadCloudAccount(){
   } catch(error) { console.warn('Preferences could not load',error); }
   CAP.db.doc('openingAccounts/'+user).onSnapshot(record=>{
     if(CAP.me!==user)return;
-    CAP.verifiedBalance=(record.get('verifiedPoints')??0)+(record.get('eventPoints')??0);
+    CAP.verifiedBalance=(record.get('verifiedPoints')??0)+(record.get('eventPoints')??0)+(record.get('firstPoints')??0)-(record.get('spentPoints')??0);
+    CAP.prizeEntries=record.get('prizeEntries')??0;
+    // A streak is live only if the last in-week First was this week or last week.
+    const sw=record.get('streakWeek')??0;
+    CAP.streak=CAP.activeWeek&&sw>=CAP.activeWeek-1?(record.get('streak')??0):0;
     hud();
-    const balance=$('#verifiedBalance');
-    if(balance)balance.textContent=fmt(CAP.verifiedBalance);
+    if($('#pg-rewards'))renderCloudRewards();
   },error=>console.warn('Balance could not load',error));
 }
 
@@ -1323,7 +1572,7 @@ async function loadCampaign() {
 }
 
 function startFlow(p){if(p.type==='exp'){openWeeklySubmission();return}F={p,exp:p.type==='exp',step:p.type==='exp'?0:7};$('#flow').classList.add('show');step()}
-$('#flowX').onclick=()=>{if(LIVE.stop)LIVE.stop();$('#flow').classList.remove('show','opening');F=null};
+$('#flowX').onclick=()=>{if(LIVE.stop)LIVE.stop();stopSelfieCamera();$('#flow').classList.remove('show','opening');F=null};
 const view=h=>{$('#view').innerHTML=h},acts=h=>{$('#acts').innerHTML=h};
 function dots(){const seq=F.demo?[2,3,4,5]:F.exp?[0,1,2,3,4,5,9]:[7,9],n=seq.length,i=seq.indexOf(F.step);$('#dots').innerHTML=Array.from({length:n},(_,k)=>`<i class="${k<=i?'on':''}"></i>`).join('')}
 function li(label,state,why=''){return `<li class="${state==='ok'?'ok2':state==='bad'?'bad':''}"><span class="c">${state==='bad'?ICON.warn:ICON.check}</span><span>${esc(label)}${why?`<span class="why">${esc(why)}</span>`:''}</span></li>`}
@@ -1493,8 +1742,10 @@ function renderPages(){
  renderFeed();
  const completed=CAP.fn?(CAP.stamps?.size??0):S.done;
  let h=`<header class="ph"><h2>Passport</h2><p>${completed} of 52 Firsts stamped. ${52-completed} to go until your One Year Canadian party.</p>${CAP.fn&&CAP.activeWeek?'<button class="btn" id="weeklyFirst">Submit this week’s First</button>':''}</header>`;
- let n=0;for(const[season,list]of FIRSTS){h+=`<div class="season">${season}</div><div class="grid">`;for(const f of list){n++;const st=CAP.fn?(CAP.stamps?.has(n)?'done':n===CAP.activeWeek?'now':''):(n<S.done+1&&!(n===S.week&&!S.weekDone)?'done':n===S.week?'now':'');h+=`<div class="stamp ${st}" title="Week ${n}: ${f}"><b>${n}</b>${f}</div>`}h+='</div>'}
- $('#pg-passport').innerHTML=h;
+ let n=0;for(const[season,list]of FIRSTS){h+=`<div class="season">${season}</div><div class="grid">`;for(const f of list){n++;const st=CAP.fn?(CAP.stamps?.has(n)?'done':n===CAP.activeWeek?'now':''):(n<S.done+1&&!(n===S.week&&!S.weekDone)?'done':n===S.week?'now':'');h+=CAP.fn?`<button class="stamp ${st}" data-week="${n}" aria-label="Week ${n}: ${esc(f)}, ${st==='done'?'stamped':'+'+expectedPoints(n)+' points'}"><b>${n}</b>${esc(f)}<small>${st==='done'?'Stamped':'+'+expectedPoints(n)+(n===CAP.activeWeek?' · 2×':'')}</small></button>`:`<div class="stamp ${st}" title="Week ${n}: ${f}"><b>${n}</b>${f}</div>`}h+='</div>'}
+ if(CAP.fn)h=h.replace('</header>','</header>'+memoriesCard());
+ $('#pg-passport').innerHTML=h;wireMemories();
+ document.querySelectorAll('#pg-passport [data-week]').forEach(b=>b.onclick=()=>openWeeklySubmission(+b.dataset.week));
  const weeklyFirst=$('#weeklyFirst');if(weeklyFirst)weeklyFirst.onclick=openWeeklySubmission;
  const prog=S.pts%400;
  const CAT=[['Free Coca-Cola, any 500 mL','At any Coke Spot partner',400],['Movie night for two','Cinema partner, drinks included',1500],['Cricket watch party, front row','Includes a combo meal',2500],['Pro hockey game, 2 tickets','Partner-funded',4000]];
@@ -1502,9 +1753,44 @@ function renderPages(){
  <div class="prize"><h3>A trip home to India</h3><span class="when">Grand prize, drawn at Week 52</span><p>Return flights and spending money. Each 1,000 pts buys one entry.</p><div class="row" style="margin-top:14px"><b>${S.entries} ${S.entries===1?'entry':'entries'}</b><span class="sp"></span><button class="btn sm" id="enter" ${S.pts<1000?'disabled':''}>Enter for 1,000 pts</button></div><small class="fine">No purchase necessary: free entry by mail. Skill-testing question required. Open to residents of Canada 18+.</small></div>
  <div class="card">${CAT.map((c,i)=>`<div class="rw"><div><b>${c[0]}</b><small>${c[1]}</small></div><button class="btn sm" data-r="${i}" ${S.pts<c[2]?'disabled':''}>${fmt(c[2])}</button></div>`).join('')}</div>
  <div class="card"><b>How to earn</b>${[['Weekly Experience','+100'],['Extra Coca-Cola purchase (max 5 a week)','+20'],['Event hub check-in','+50'],['Bring a newcomer friend','+50'],['4-week streak','+100']].map(r=>`<div class="rw"><span>${r[0]}</span><span class="cost">${r[1]}</span></div>`).join('')}</div>`;
- if(CAP.fn) $('#pg-rewards').innerHTML=`<header class="ph"><h2><span id="verifiedBalance">${fmt(CAP.verifiedBalance??0)}</span> pts</h2><p>Verified openings and event check-ins</p></header><div class="card"><b>Earn points</b><p>Open a Coke with DrinkNN or check in at a staffed event.</p></div>`;
  const en=$('#enter');if(en)en.onclick=()=>{S.pts-=1000;S.entries++;save();hud();renderPages();toast('Entered! Good luck at Week 52')};
  document.querySelectorAll('[data-r]').forEach(b=>b.onclick=()=>{const c=CAT[+b.dataset.r];S.pts-=c[2];save();hud();renderPages();redeem(c[0])});
+ if(CAP.fn){renderCloudRewards();return renderPagesRest()}
+ renderPagesRest()}
+function renderCloudRewards(){
+ const bal=CAP.verifiedBalance??0,next=REWARDS.find(r=>r.cost>bal);
+ $('#pg-rewards').innerHTML=`<header class="ph"><h2><span id="verifiedBalance">${fmt(bal)}</span> pts</h2><p>${next?fmt(next.cost-bal)+' pts to '+esc(next.short)+'. ':''}Spend points like cash.</p></header>
+ <div class="prize"><h3>A trip home to India</h3><span class="when">Grand prize, drawn at Week 52</span><p>Return flights and spending money. Each 1,500 pts buys one entry.</p><div class="row" style="margin-top:14px"><b>${CAP.prizeEntries??0} ${(CAP.prizeEntries??0)===1?'entry':'entries'}</b><span class="sp"></span><button class="btn sm" data-redeem="prize-entry" ${bal<1500?'disabled':''}>Enter for 1,500 pts</button></div><small class="fine">No purchase necessary: free entry by mail. Skill-testing question required. Open to residents of Canada 18+.</small></div>
+ <div class="card">${REWARDS.filter(r=>r.id!=='prize-entry').map(r=>`<div class="rw"><div><b>${esc(r.name)}</b><small>${esc(r.where)}</small></div><button class="btn sm" data-redeem="${r.id}" ${bal<r.cost?'disabled':''}>${fmt(r.cost)}</button></div>`).join('')}</div>
+ <div class="card"><b>How to earn</b>${[['Open a Coke with DrinkNN','+10 per drink'],['Weekly First selfie','+50 to +200'],['Do it in its own week','2×'],['Weekly streak','+10% a week, up to +50%'],['Same First as your squad','×1.25, or ×1.5 with 2+ squadmates'],['Staffed event check-in','+50']].map(r=>`<div class="rw"><span>${r[0]}</span><span class="cost">${r[1]}</span></div>`).join('')}</div>
+ ${CAP.redemptions?.length?`<div class="card"><b>Your rewards</b>${CAP.redemptions.map(r=>`<div class="rw"><span>${esc(r.name)}<br><small>${r.code?'Code '+esc(r.code):'Entered in the draw'}</small></span>${r.code?`<button class="btn sm ghost" data-code="${esc(r.id)}">Show</button>`:''}</div>`).join('')}</div>`:''}`;
+ document.querySelectorAll('[data-redeem]').forEach(b=>b.onclick=()=>redeemCloud(b.dataset.redeem,b));
+ document.querySelectorAll('[data-code]').forEach(b=>b.onclick=()=>{const r=CAP.redemptions.find(x=>x.id===b.dataset.code);if(r)showRewardCode(r)})}
+const REWARDS=[
+ {id:'coke-bottle',name:'Free Coca-Cola, any 500 mL',short:'a free Coke',where:'At participating stores',cost:200},
+ {id:'coke-6pack',name:'Coca-Cola 6-pack',short:'a 6-pack',where:'At participating stores',cost:500},
+ {id:'merch-tote',name:'Coca-Cola tote bag',short:'a tote bag',where:'Merch, shipped or picked up at an event',cost:1000},
+ {id:'prize-entry',name:'Grand prize entry',short:'a grand prize entry',where:'Trip home, drawn at Week 52',cost:1500},
+ {id:'merch-tee',name:'Coca-Cola T-shirt',short:'a T-shirt',where:'Merch, shipped or picked up at an event',cost:2000}];
+async function loadRedemptions(){
+ if(!CAP.db||!CAP.me)return;
+ try{const s=await CAP.db.collection('redemptions').where('uid','==',CAP.me).limit(100).get();
+  CAP.redemptions=s.docs.map(d=>({id:d.id,...d.data()})).sort((a,b)=>(b.createdAt?.toMillis?.()??0)-(a.createdAt?.toMillis?.()??0));renderCloudRewards()}
+ catch(e){console.warn('Rewards could not load',e)}}
+async function redeemCloud(id,button){
+ const r=REWARDS.find(x=>x.id===id);if(!r)return;
+ if(!CAP.user?.verified?.()){toast('Verify your email from Me → Account first.');return}
+ button.disabled=true;
+ try{const{data}=await CAP.fn('redeemReward')({reward:id});
+  CAP.redemptions=[{id:data.id,name:data.name,code:data.code,cost:r.cost},...(CAP.redemptions||[])];
+  renderCloudRewards();
+  if(data.code)showRewardCode({name:data.name,code:data.code});else toast('You’re entered in the Week 52 draw. Good luck!')}
+ catch(e){button.disabled=false;toast(e.message)}}
+async function showRewardCode(r){
+ sheet(`<span class="tag">Reward</span><h3 id="shT">${esc(r.name)}</h3><p style="margin:0;color:var(--mute)">Show this at checkout. Staff enter the code to redeem it.</p><div id="rewardQR" style="text-align:center;margin:12px 0"></div><div style="text-align:center;font:700 22px var(--f);letter-spacing:.04em;margin-bottom:14px">${esc(r.code)}</div><button class="btn" id="later">Done</button>`);
+ $('#later').onclick=closeSheet;
+ try{if(!window.qrcode)await loadScript('https://cdn.jsdelivr.net/npm/qrcode-generator@1.4.4/qrcode.js');const qr=window.qrcode(0,'M');qr.addData(r.code);qr.make();const t=$('#rewardQR');if(t)t.innerHTML=qr.createImgTag(5,8,'Reward code QR')}catch(e){}}
+function renderPagesRest(){
  $('#pg-me').innerHTML=`<header class="ph"><h2>${esc(CAP.me&&NAMES[CAP.me]||'Aarav S.')}</h2><p>From Delhi, in Brampton since August</p></header>
  <div class="card"><b>Verified newcomer</b>${CAP.user&&CAP.user.provider==='firebase'&&CAP.user.isAnon()?'<div class="rw"><span>Save your account<br><small>Sign in with Google so your points and squad follow you to a new phone</small></span><button class="btn sm" id="gSign">Sign in</button></div>':''}<div class="rw"><span>Email</span><span class="cost ok">Verified</span></div><div class="rw"><span>Phone (2-step code)</span><span class="cost ok">Verified</span></div><div class="rw"><span>Arrived in Canada</span><span class="cost">Within 12 months</span></div><small style="color:var(--mute)">We never ask for your permit or PR documents.</small></div>
  <div class="card"><a href="about.html">About Coca-Cola Experiences</a> ${CAP.fn?'<button class="btn sm ghost" id="accountButton">Account</button>':''}</div><div class="card"><b>Open a Coke for 10 points</b><button class="btn" id="drinkOpening" style="margin-top:10px">Start an opening check</button></div>
@@ -1513,12 +1799,12 @@ function renderPages(){
   <button class="btn ghost" id="frBtn" style="margin-top:10px">Open fraud console</button><button class="btn ghost" id="staffTickets" hidden style="margin-top:10px">Verify event tickets</button></div>
  <div class="card"><b>Privacy controls</b>
   ${[['share','Add my check-ins to hot spots','Grouped and anonymous, shown only where 10+ people checked in'],['aiOk','Let Claude check my photos','Off: a person reviews them instead'],['board','Show me on the leaderboard','Off: your points stay private'],['coarse','Approximate location only','Experiences show your neighbourhood, not your exact spot'],['family','Let family see my Passport','Only through links you share']].map(t=>`<div class="rw"><span>${t[1]}<br><small>${t[2]}</small></span><button class="toggle" role="switch" data-pv="${t[0]}" aria-checked="${!!S[t[0]]}" aria-label="${t[1]}"></button></div>`).join('')}
-  <div class="rw"><span>Delete check-in photos after verification<br><small>Always on. Only photos you post are kept</small></span><button class="toggle" role="switch" aria-checked="true" aria-disabled="true" aria-label="Delete photos after verification, always on"></button></div></div>
+  <div class="rw"><span>Save verified selfies to my Memories<br><small>Off: selfies are deleted after verification. Only you can see your Memories</small></span><button class="toggle" role="switch" data-pv="keepMem" aria-checked="${S.keepMem!==false}" aria-label="Save verified selfies to my Memories"></button></div></div>
  <div class="card"><b>Squads, friends and events</b>
   ${[['squadOnly','Share my posts with my squad only','Off: anyone in the app sees your posts'],['sqPts','Show my points to my squad','Off: your squad sees only whether you finished the week'],['nudgeOk','Let my squad nudge me','Off: the Nudge button is hidden for you'],['rsvpVis','Show my RSVPs to my squad','Off: you still count in the total, but your name is hidden'],['liveVis','Count me in live attendance','Off: your door check-in isn’t added to the live map count']].map(t=>`<div class="rw"><span>${t[1]}<br><small>${t[2]}</small></span><button class="toggle" role="switch" data-pv="${t[0]}" aria-checked="${!!S[t[0]]}" aria-label="${t[1]}"></button></div>`).join('')}
   <div class="rw"><span>Friends<br><small>${(S.friends||[]).length?esc((S.friends||[]).length+' people. Only you can see this list'):'Add friends from their posts. Only you can see your list'}</small></span>${(S.friends||[]).length?'<button class="btn sm ghost" id="clrFr">Clear</button>':''}</div>
   <div class="rw"><span>Squad<br><small>${S.squad?'You’re in squad '+esc(S.squad):'Not in a squad'}</small></span>${S.squad?'<button class="btn sm ghost" id="pvLeave">Leave</button>':''}</div></div>
- <div class="card"><b>Your data</b><p style="margin:4px 0 10px;color:var(--mute);font-size:14px">We keep: points, stamps, posts you choose to share, and receipt fingerprints (not receipt photos). We never ask for immigration documents and never sell data. Canadian privacy law (PIPEDA) gives you access and deletion rights.</p><button class="btn ghost" id="dlData">Download my data</button><button class="btn ghost" id="delData" style="margin-top:10px;color:#A80014">Delete my posts and account data</button></div>
+ <div class="card"><b>Your data</b><p style="margin:4px 0 10px;color:var(--mute);font-size:14px">We keep: points, stamps, posts you choose to share, selfies you save to Memories, and photo fingerprints that stop reuse. We never ask for immigration documents and never sell data. Canadian privacy law (PIPEDA) gives you access and deletion rights.</p><button class="btn ghost" id="dlData">Download my data</button><button class="btn ghost" id="delData" style="margin-top:10px;color:#A80014">Delete my posts and account data</button></div>
  <button class="btn ghost" id="reset">Reset demo</button><p style="color:var(--mute);font-size:13px;text-align:center">BU111 Live Case #6 prototype. Not affiliated with The Coca-Cola Company</p>`;
  const accountButton=$('#accountButton');if(accountButton)accountButton.onclick=openAccount;
  $('#drinkOpening').onclick=()=>openOpeningCheck(!CAP.fn);
@@ -1544,16 +1830,16 @@ function redeem(name){
 
 async function exportData(){
  const mine=CAP.me?{posts:FEED.posts.filter(p=>p.uid===CAP.me),comments:FEED.comments.filter(c=>c.uid===CAP.me),cheers:FEED.cheers.filter(c=>c.uid===CAP.me)}:{};
- const data=JSON.stringify({exported:new Date().toISOString(),profile:{city:'Brampton'},points:S.pts,firsts_done:S.done,streak:S.streak,draw_entries:S.entries,settings:{hot_spots:S.share,ai_photo_checks:S.aiOk,leaderboard:S.board,approximate_location:S.coarse,family_view:S.family},receipt_fingerprints:S.receipts,squad:S.squad||null,friends:S.friends||[],event_rsvps:S.rsvp||[],event_checkins:S.doorIn||[],social_privacy:{posts_squad_only:S.squadOnly,points_to_squad:S.sqPts,allow_nudges:S.nudgeOk,rsvps_to_squad:S.rsvpVis,count_in_live_attendance:S.liveVis},...mine},null,2);
+ const data=JSON.stringify({exported:new Date().toISOString(),profile:{city:'Brampton'},points:S.pts,firsts_done:S.done,streak:S.streak,draw_entries:S.entries,settings:{hot_spots:S.share,ai_photo_checks:S.aiOk,leaderboard:S.board,approximate_location:S.coarse,family_view:S.family},receipt_fingerprints:S.receipts,squad:S.squad||null,friends:S.friends||[],event_rsvps:S.rsvp||[],event_checkins:S.doorIn||[],memories:sortedMemories().map(item=>({week:item.week,title:item.title,saved:item.takenAt?new Date(item.takenAt).toISOString():null})),social_privacy:{posts_squad_only:S.squadOnly,points_to_squad:S.sqPts,allow_nudges:S.nudgeOk,rsvps_to_squad:S.rsvpVis,count_in_live_attendance:S.liveVis},...mine},null,2);
  const blob=new Blob([data],{type:'application/json'});
  if(CAP.dl){try{await CAP.dl.save({filename:'my-coca-cola-experiences-data.json',data:blob});toast('Your data was saved');return}catch(e){}}
  sheet(`<span class="tag">Your data</span><h3 id="shT">Everything we hold about you</h3><pre style="max-height:300px;overflow:auto;background:var(--mist);border-radius:12px;padding:12px;font-size:12px">${esc(data)}</pre><button class="btn" id="cp">Copy</button>`);
  $('#cp').onclick=()=>navigator.clipboard?.writeText(data).then(()=>toast('Copied'),()=>toast('Copy blocked in this view'))}
 function confirmDelete(){
- sheet(`<span class="tag">Delete</span><h3 id="shT">Delete your data?</h3><p style="margin:0 0 14px">This removes your posts, comments, cheers, leaderboard entry, squad membership, RSVPs and points from the app. It can’t be undone.</p><button class="btn" id="yes" style="background:#A80014">Delete everything</button><button class="btn ghost" id="later" style="margin-top:10px">Keep my data</button>`);
+ sheet(`<span class="tag">Delete</span><h3 id="shT">Delete your data?</h3><p style="margin:0 0 14px">This removes your posts, comments, cheers, Memories, leaderboard entry, squad membership, RSVPs and points from the app. It can’t be undone.</p><button class="btn" id="yes" style="background:#A80014">Delete everything</button><button class="btn ghost" id="later" style="margin-top:10px">Keep my data</button>`);
  $('#later').onclick=closeSheet;
  $('#yes').onclick=async()=>{$('#yes').disabled=true;$('#yes').textContent='Deleting…';
-  if(CAP.db&&CAP.me){const db=CAP.db,me=CAP.me;const jobs=[...FEED.posts.filter(p=>p.uid===me).map(p=>db.doc(p._path||'posts/'+p.id).delete()),...FEED.comments.filter(c=>c.uid===me).map(c=>db.doc('comments/'+c.id).delete()),...FEED.cheers.filter(c=>c.uid===me).map(c=>db.doc('cheers/'+c.id).delete()),db.doc('players/'+me).delete(),...SOC.members.filter(m=>m.uid===me).map(m=>db.doc('squadMembers/'+m.id).delete()),...SOC.rsvps.filter(r=>r.uid===me).map(r=>db.doc('rsvps/'+r.id).delete())];await Promise.allSettled(jobs)}
+  if(CAP.db&&CAP.me){const db=CAP.db,me=CAP.me;const jobs=[...FEED.posts.filter(p=>p.uid===me).map(p=>db.doc(p._path||'posts/'+p.id).delete()),...FEED.comments.filter(c=>c.uid===me).map(c=>db.doc('comments/'+c.id).delete()),...FEED.cheers.filter(c=>c.uid===me).map(c=>db.doc('cheers/'+c.id).delete()),db.doc('players/'+me).delete(),CAP.fn?CAP.fn('deleteMemories')({week:'all'}).then(()=>{for(const item of MEM.items.values())if(item.photo)URL.revokeObjectURL(item.photo);MEM.items.clear()}):null,...SOC.members.filter(m=>m.uid===me).map(m=>db.doc('squadMembers/'+m.id).delete()),...SOC.rsvps.filter(r=>r.uid===me).map(r=>db.doc('rsvps/'+r.id).delete())];await Promise.allSettled(jobs)}
   try{localStorage.removeItem('cce2')}catch(e){}S={...DEF,spots:[],receipts:[],myPosts:[]};lastSync='';hud();closeSheet();renderPages();tab('map');onboard();toast('Your data was deleted')}}
 
 // ---------- tabs ----------
@@ -1921,6 +2207,7 @@ async function startStreetMap() {
  else startStreetMap();
  names([CAP.me]);
  await Promise.all([loadCampaign(),loadCloudAccount()]);
+ loadMemories();loadRedemptions();
  subscribeFeed();subscribeSocial();syncPlayer();renderPages();renderEvents();cnnRestore().then(()=>renderPages());
 })();
 }
