@@ -29,7 +29,12 @@ jobs:
           mkdir -p assets
           cp public/icons/icon-512.png assets/icon-only.png
           cp public/icons/icon-512.png assets/icon-foreground.png
+          convert -size 1024x1024 xc:'#E3001B' assets/icon-background.png
           npx @capacitor/assets generate --android --iconBackgroundColor '#E3001B' --splashBackgroundColor '#E3001B'
+          # Never ship an adaptive icon that points at a missing background layer.
+          if ! ls android/app/src/main/res/mipmap-*/ic_launcher_background.png >/dev/null 2>&1; then
+            rm -f android/app/src/main/res/mipmap-anydpi-v26/ic_launcher.xml android/app/src/main/res/mipmap-anydpi-v26/ic_launcher_round.xml
+          fi
       - run: npx cap sync android
       - name: Build the APK
         run: |
