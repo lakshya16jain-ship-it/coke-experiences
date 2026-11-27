@@ -30,7 +30,7 @@ service cloud.firestore {
     }
     // Reward codes, created only by redeemReward.
     match /redemptions/{id} {
-      allow read: if ownsDoc();
+      allow read: if ownsDoc() || (signedIn() && resource.data.squad is string && inSquad(resource.data.squad));
     }
     // Digital Memories: written only by verifyWeeklyFirst. Photos stay in Storage behind getMemoryPhoto.
     match /memories/{uid}/items/{week} {
@@ -62,10 +62,9 @@ service cloud.firestore {
       allow create: if writesOwn() && id == request.resource.data.pid + '__' + me();
       allow delete: if ownsDoc();
     }
+    // House squads: created, joined and left only through the API, which also owns the points pool.
     match /squads/{code} {
       allow read: if signedIn();
-      allow create: if signedIn() && request.resource.data.owner == me() && code.size() == 6;
-      allow update, delete: if signedIn() && resource.data.owner == me();
       // "Share my posts with my squad only": only members can read these.
       match /posts/{id} {
         allow read: if signedIn() && inSquad(code);
@@ -75,8 +74,11 @@ service cloud.firestore {
     }
     match /squadMembers/{id} {
       allow read: if signedIn();
-      allow create, update: if writesOwn() && id == request.resource.data.code + '__' + me();
-      allow delete: if ownsDoc();
+      // Members may change only their own privacy toggles.
+      allow update: if ownsDoc() && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['nudge', 'hidePts', 'ts']);
+    }
+    match /squadPools/{code} {
+      allow read: if signedIn() && inSquad(code);
     }
     match /rsvps/{id} {
       allow read: if signedIn();

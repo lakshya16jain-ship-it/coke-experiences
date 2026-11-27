@@ -2,6 +2,7 @@
 import { createHash, randomBytes } from 'node:crypto';
 import { FieldValue } from 'firebase-admin/firestore';
 import { HttpError, db, requireUid } from './core.mjs';
+import { creditPool } from './squads.mjs';
 
 const eventIdPattern = /^[a-zA-Z0-9_-]{1,70}$/;
 const ticketPattern = /^CCE1:[A-Za-z0-9_-]{24}$/;
@@ -54,6 +55,8 @@ export async function redeemEventTicket({ auth, data }) {
     const attendee = event.collection('attendance').doc(uid);
     const rsvp = store.collection('rsvps').doc(eventId + '__' + uid);
     const [schedule, attendance, reservation] = await transaction.getAll(event, attendee, rsvp);
+    const membership = await transaction.get(store.collection('squadMembers').where('uid', '==', uid).limit(1));
+    const squad = membership.docs[0]?.get('code') ?? null;
     if (attendance.get('checkedInAt')) return { alreadyCheckedIn: true, points: attendance.get('points') };
     if (!validWindow(schedule, Date.now()) || issued.get('expiresAt').toMillis() <= Date.now() ||
         attendance.get('ticket') !== ticket || reservation.get('uid') !== uid) {
@@ -66,6 +69,7 @@ export async function redeemEventTicket({ auth, data }) {
     transaction.update(attendee, { checkedInAt: FieldValue.serverTimestamp(), points });
     transaction.update(record, { redeemedAt: FieldValue.serverTimestamp() });
     transaction.set(store.collection('openingAccounts').doc(uid), { eventPoints: FieldValue.increment(points) }, { merge: true });
+    creditPool(transaction, store, squad, uid, points);
     return { alreadyCheckedIn: false, points };
   });
 }

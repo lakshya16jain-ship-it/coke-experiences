@@ -2,6 +2,7 @@
 import { createHash } from 'node:crypto';
 import { FieldValue } from 'firebase-admin/firestore';
 import { HttpError, db, gemini, requireVerified } from './core.mjs';
+import { creditPool, squadOf } from './squads.mjs';
 
 const reward = 10;
 const maxEncodedSize = 4_000_000;
@@ -86,6 +87,7 @@ export async function verifyOpening({ auth, data }) {
     throw new HttpError('unavailable', 'Verification is temporarily unavailable.');
   }
 
+  const squad = await squadOf(store, uid);
   return store.runTransaction(async transaction => {
     const [snapshot, reused, balance] = await transaction.getAll(attempt, replay, account);
     const points = balance.get('verifiedPoints') ?? 0;
@@ -94,6 +96,7 @@ export async function verifyOpening({ auth, data }) {
     if (awarded) {
       transaction.create(replay, { verifiedAt: FieldValue.serverTimestamp() });
       transaction.set(account, { verifiedPoints: FieldValue.increment(awarded) }, { merge: true });
+      creditPool(transaction, store, squad, uid, awarded);
     }
     transaction.update(attempt, { state: 'complete', awarded, verifiedAt: FieldValue.serverTimestamp() });
     return { awarded, balance: points + awarded };

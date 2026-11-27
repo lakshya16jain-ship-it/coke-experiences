@@ -3,6 +3,7 @@
 import { randomBytes } from 'node:crypto';
 import { FieldValue } from 'firebase-admin/firestore';
 import { HttpError, db, requireUid, requireVerified } from './core.mjs';
+import { personalBalance, poolBalance, squadOf } from './squads.mjs';
 
 export const CATALOG = {
   'coke-bottle': { name: 'Free Coca-Cola, any 500 mL bottle', cost: 200 },
@@ -11,9 +12,7 @@ export const CATALOG = {
   'prize-entry': { name: 'Grand prize entry: a trip home', cost: 1500 },
   'merch-tee': { name: 'Coca-Cola T-shirt', cost: 2000 }
 };
-const balanceOf = account => ['verifiedPoints', 'eventPoints', 'firstPoints']
-  .reduce((sum, field) => sum + (account.get(field) ?? 0), 0) - (account.get('spentPoints') ?? 0);
-
+// Members of a house spend from the shared pool; anyone not in a house spends their own points.
 export async function redeemReward({ auth, data }) {
   const uid = requireVerified(auth, 'Verify your email to redeem rewards.');
   const id = data?.reward;
@@ -21,19 +20,20 @@ export async function redeemReward({ auth, data }) {
   if (!reward) throw new HttpError('invalid-argument', 'Choose a reward.');
 
   const store = db();
-  const account = store.collection('openingAccounts').doc(uid);
+  const squad = await squadOf(store, uid);
+  const wallet = squad ? store.doc(`squadPools/${squad}`) : store.doc(`openingAccounts/${uid}`);
   const redemption = store.collection('redemptions').doc();
   return store.runTransaction(async transaction => {
-    const current = await transaction.get(account);
-    const balance = balanceOf(current);
-    if (balance < reward.cost) throw new HttpError('failed-precondition', 'You need ' + (reward.cost - balance) + ' more points.');
+    const current = await transaction.get(wallet);
+    const balance = squad ? poolBalance(current) : personalBalance(current);
+    if (balance < reward.cost) {
+      throw new HttpError('failed-precondition', `${squad ? 'Your house needs' : 'You need'} ${reward.cost - balance} more points.`);
+    }
     const code = id === 'prize-entry' ? null : 'COKE-' + randomBytes(4).toString('hex').toUpperCase();
-    transaction.set(account, {
-      spentPoints: FieldValue.increment(reward.cost),
-      ...(id === 'prize-entry' ? { prizeEntries: FieldValue.increment(1) } : {})
-    }, { merge: true });
-    transaction.create(redemption, { uid, reward: id, name: reward.name, cost: reward.cost, code, createdAt: FieldValue.serverTimestamp() });
-    return { id: redemption.id, name: reward.name, code, balance: balance - reward.cost };
+    const entry = id === 'prize-entry' ? { prizeEntries: FieldValue.increment(1) } : {};
+    transaction.set(wallet, squad ? { spent: FieldValue.increment(reward.cost), ...entry } : { spentPoints: FieldValue.increment(reward.cost), ...entry }, { merge: true });
+    transaction.create(redemption, { uid, squad, reward: id, name: reward.name, cost: reward.cost, code, createdAt: FieldValue.serverTimestamp() });
+    return { id: redemption.id, name: reward.name, code, balance: balance - reward.cost, squad };
   });
 }
 

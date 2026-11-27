@@ -4,6 +4,7 @@
 import { createHash } from 'node:crypto';
 import { FieldValue } from 'firebase-admin/firestore';
 import { HttpError, db, gemini, requireUid, requireVerified } from './core.mjs';
+import { creditPool, squadOf } from './squads.mjs';
 
 // Points economy (about 1.25 cents a point). Base points come from campaignWeeks/{n}.points,
 // set by commitment: 50 quick or free, 100 an outing, 200 a ticketed event or trip.
@@ -41,14 +42,12 @@ async function inspectSelfie(config, selfie) {
   return verdict;
 }
 
-// Squadmates (same squad code) who already stamped this First. Squads are joined by code,
-// so the bonus is capped and each account still needs its own verified email and selfie.
-async function squadmatesWithStamp(store, uid, week) {
+// Housemates (same squad) who already stamped this First. The bonus is capped and each
+// account still needs its own verified email and selfie.
+async function squadmatesWithStamp(store, uid, week, code) {
   try {
-    const mine = await store.collection('squadMembers').where('uid', '==', uid).limit(1).get();
-    const code = mine.docs[0]?.get('code');
     if (!code) return 0;
-    const members = await store.collection('squadMembers').where('code', '==', code).limit(6).get();
+    const members = await store.collection('squadMembers').where('code', '==', code).limit(10).get();
     const others = members.docs.map(doc => doc.get('uid')).filter(other => other && other !== uid);
     if (!others.length) return 0;
     const stamps = await store.getAll(...others.map(other => store.doc(`openingAccounts/${other}/stamps/${week}`)));
@@ -108,7 +107,8 @@ export async function verifyWeeklyFirst({ auth, data }) {
     return { accepted: false, reason: String(verdict.reason || '').slice(0, 200) || fallback };
   }
 
-  const squadmates = await squadmatesWithStamp(store, uid, week);
+  const squad = await squadOf(store, uid);
+  const squadmates = await squadmatesWithStamp(store, uid, week, squad);
   const result = await store.runTransaction(async transaction => {
     const [own, used, current, player] = await transaction.getAll(stamp, usedPhoto, schedule, account);
     if (own.exists) return { accepted: true, already: true };
@@ -132,6 +132,7 @@ export async function verifyWeeklyFirst({ auth, data }) {
       verifiedStamps: FieldValue.increment(1), firstPoints: FieldValue.increment(points),
       ...(featured ? { streak, streakWeek: week } : {})
     }, { merge: true });
+    creditPool(transaction, store, squad, uid, points);
     if (keep === true) {
       transaction.set(store.doc(`memories/${uid}/photos/${week}`), { jpeg: bytes });
       transaction.set(store.doc(`memories/${uid}/items/${week}`), { week, title: config.title, takenAt: FieldValue.serverTimestamp() });
