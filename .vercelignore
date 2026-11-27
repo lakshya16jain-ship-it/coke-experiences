@@ -1,0 +1,10 @@
+coke-experiences-upload.zip
+drinknn/
+docs/
+android/
+ios/
+service-account*.json
+gemini-key.txt
+*.log
+.env*
+.vercel
