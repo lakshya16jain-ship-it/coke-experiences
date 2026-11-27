@@ -493,8 +493,12 @@ nav button{color:var(--mute);font-weight:700;border-radius:18px;margin:4px 3px 0
 nav button[aria-current=page]{background:var(--red);color:#fff}
 @media (min-width:700px){nav{left:0;right:0;width:560px;margin:0 auto;border:1px solid var(--sep);border-bottom:0;border-radius:22px 22px 0 0}}
 
-/* Demo route: every screen says it is sample data */
-.demo #scr::after{content:"Sample house · demo data";position:absolute;z-index:30;right:12px;bottom:calc(92px + env(safe-area-inset-bottom));padding:6px 10px;border-radius:999px;background:var(--ink);color:#fff;font:700 12px var(--f);pointer-events:none;box-shadow:var(--shadow)}
+.lb .rw.me b{color:var(--red-d)}
+
+/* Demo route: every screen's red header says it is sample data, in flow, covering nothing */
+.demo .home::before,.demo .ph::before{content:"Sample house · demo data";display:block;width:max-content;margin:0 0 10px;padding:4px 10px;border-radius:999px;background:rgba(0,0,0,.25);color:#fff;font:700 13px var(--f)}
+.demo .home::before{margin-inline:auto 0;margin-left:max(0px,calc((100% - 528px)/2))}
+.card .rw>.cost{white-space:normal;text-align:right;max-width:55%}
 </style>
 <script src="firebase-config.js"></script>
 <script src="vendor/motion-11.18.2.js"></script>
@@ -2021,12 +2025,12 @@ function renderCloudRewards(){
  ${later.length?`<div class="card"><b>Coming up</b>${later.map(r=>row(r,false)).join('')}</div>`:''}
  ${S.squad?houseContribHTML():'<div class="card"><b>Pool points with your house</b><p style="margin:4px 0 10px;color:var(--sec)">Join or start your house to put everyone’s points in one pot.</p><button class="btn" id="rwHouse">Set up my house</button></div>'}
  <div class="prize"><h3>A trip home</h3><span class="when">Grand prize, drawn at Week 52</span><p>Return flights and spending money (prize details to be confirmed with Coca-Cola). Each 1,500 pts buys one entry.</p><div class="row" style="margin-top:14px"><b>${CAP.prizeEntries??0} ${(CAP.prizeEntries??0)===1?'entry':'entries'}</b><span class="sp"></span><button class="btn sm" data-redeem="prize-entry" ${bal<1500?'disabled':''}>Enter for 1,500 pts</button></div><small class="fine">No purchase necessary: free entry by mail. Skill-testing question required. Open to residents of Canada 18+.</small></div>
- <div class="card"><b>How to earn</b>${[['Open a Coke with DrinkNN','+10 per drink'],['Weekly First selfie','+50 to +200'],['Do it in its own week','2×'],['Weekly streak','+10% a week, up to +50%'],['Same First as a housemate','×1.25, or ×1.5 with 2+ housemates'],['Staffed event check-in','+50']].map(r=>`<div class="rw"><span>${r[0]}</span><span class="cost">${r[1]}</span></div>`).join('')}</div>
+ <div class="card"><b>How to earn</b>${[['Open a Coke with DrinkNN','+10 per drink'],['Weekly First selfie','+50 to +200'],['Do it in its own week','2×'],['Weekly streak','+10% a week, up to +50%'],['Same First as housemates','×1.25, ×1.5 for 2+'],['Staffed event check-in','+50']].map(r=>`<div class="rw"><span>${r[0]}</span><span class="cost">${r[1]}</span></div>`).join('')}</div>
  ${CAP.redemptions?.length?`<div class="card"><b>Your rewards</b>${CAP.redemptions.map(r=>`<div class="rw"><span>${esc(r.name)}<br><small>${r.code?'Code '+esc(r.code):'Entered in the draw'}</small></span>${r.code?`<button class="btn sm ghost" data-code="${esc(r.id)}">Show</button>`:''}</div>`).join('')}</div>`:''}`;
  document.querySelectorAll('[data-redeem]').forEach(b=>b.onclick=()=>redeemCloud(b.dataset.redeem,b));const rh=$('#rwHouse');if(rh)rh.onclick=()=>{houseAsked=false;maybeAskForHouse()};
  document.querySelectorAll('[data-code]').forEach(b=>b.onclick=()=>{const r=CAP.redemptions.find(x=>x.id===b.dataset.code);if(r)showRewardCode(r)})}
 const REWARDS=[
- {id:'coke-bottle',name:'Free Coca-Cola, any 500 mL',short:'a free Coke',where:'At participating stores',cost:200},
+ {id:'coke-bottle',name:'Free Coca-Cola, any 500 mL',short:'a free Coke',where:'At participating stores',cost:200},
  {id:'coke-6pack',name:'Coca-Cola 6-pack',short:'a 6-pack',where:'At participating stores',cost:500},
  {id:'merch-tote',name:'Coca-Cola tote bag',short:'a tote bag',where:'Merch, shipped or picked up at an event',cost:1000},
  {id:'prize-entry',name:'Grand prize entry',short:'a grand prize entry',where:'Trip home, drawn at Week 52',cost:1500},
