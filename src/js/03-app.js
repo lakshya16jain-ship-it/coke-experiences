@@ -484,6 +484,54 @@ function imageBase64(blob) {
   });
 }
 
+function setAccountGate(locked) {
+  const gate = $('#onb');
+  gate.style.display = locked ? 'flex' : 'none';
+  for (const view of scr.children) if (view !== gate && view.id !== 'toast') view.inert = locked;
+}
+
+function showAccountGate(message) {
+  setAccountGate(true);
+  const gate = $('#onb');
+  if (!CAP.user) {
+    gate.innerHTML = '<section class="account-panel"><h1>Coca-Cola Experiences</h1><p role="status">' + esc(message) + '</p><button class="btn" id="accountRetry">Try again</button><a href="about.html">How it works</a></section>';
+    $('#accountRetry').onclick = () => location.reload();
+    return;
+  }
+  gate.innerHTML = `<section class="account-panel">
+    <strong class="account-brand">Coca-Cola Experiences</strong><h1>Start your Passport.</h1><p>Try a Canadian First each week. Create an account to save your stamps and points.</p>
+    <form id="startAccount">
+      <label for="signupEmail">Email</label>
+      <input id="signupEmail" type="email" required autocomplete="email">
+      <label for="signupPassword">Password</label>
+      <input id="signupPassword" type="password" required minlength="6" autocomplete="new-password">
+      <button type="submit" class="btn" value="register">Create account</button>
+      <button type="submit" class="btn ghost" value="signin">Sign in</button>
+      <p id="startAccountStatus" role="status"></p>
+    </form>
+    <div class="account-info">
+      <strong>Open a Coke with DrinkNN</strong>
+      <p>Show the label and seal, then open it on camera. A verified opening earns 10 points when campaign rewards are active.</p>
+      <a href="about.html#drinknn">See how DrinkNN works</a>
+    </div>
+  </section>`;
+  $('#startAccount').onsubmit = async event => {
+    event.preventDefault();
+    const form = event.currentTarget;
+    const buttons = [...form.querySelectorAll('button')];
+    buttons.forEach(button => button.disabled = true);
+    const status = $('#startAccountStatus');
+    status.textContent = 'Connecting…';
+    try {
+      await CAP.user.emailAccount($('#signupEmail').value.trim(), $('#signupPassword').value, event.submitter?.value !== 'signin');
+      location.reload();
+    } catch (error) {
+      status.textContent = error.message;
+      buttons.forEach(button => button.disabled = false);
+    }
+  };
+}
+
 function openAccount() {
   if (!CAP.user?.emailAccount) { toast('Firebase account setup is unavailable.'); return; }
   sheet(`<h3 id="shT">Your account</h3><form id="accountForm">
@@ -491,7 +539,7 @@ function openAccount() {
     <label>Password <input id="accountPassword" type="password" required minlength="8" autocomplete="current-password" style="width:100%"></label>
     <button class="btn" type="submit" value="signin">Sign in</button>
     <button class="btn ghost" type="submit" value="register">Create account</button>
-    <button class="btn ghost" type="button" id="checkEmail">I verified my email</button>
+    <button class="btn ghost" type="button" id="checkEmail">I verified my email</button><button class="btn ghost" type="button" id="accountSignOut">Sign out</button>
     <p role="status" id="accountStatus"></p></form>`);
   const form = $('#accountForm');
   const status = $('#accountStatus');
@@ -507,6 +555,9 @@ function openAccount() {
       status.textContent = error.message;
       button.disabled = false;
     }
+  };
+  $('#accountSignOut').onclick = async () => {
+    try { await CAP.user.signOut(); location.reload(); } catch(error) { status.textContent=error.message; }
   };
   $('#checkEmail').onclick = async () => {
     try {
@@ -1152,16 +1203,13 @@ async function firebaseCaps(config){
   const app=firebase.initializeApp(config),auth=firebase.auth(),fs=firebase.firestore();
   const fns=app.functions(window.FIREBASE_REGION||'northamerica-northeast1');
   await new Promise(r=>{const off=auth.onAuthStateChanged(()=>{off();r()})});
-  if(!auth.currentUser)await auth.signInAnonymously();
+  if(auth.currentUser?.isAnonymous)await auth.signOut();
   const saveProfile=u=>u&&u.displayName?fs.doc('profiles/'+u.uid).set({uid:u.uid,name:u.displayName,ts:Date.now()},{merge:true}).catch(()=>{}):null;
   saveProfile(auth.currentUser);
-  const user={provider:'firebase',
+  const user={provider:'firebase',signOut:()=>auth.signOut(),
    emailAccount:async(email,password,register)=>{
     if(!register){await auth.signInWithEmailAndPassword(email,password);return}
-    const credential=firebase.auth.EmailAuthProvider.credential(email,password);
-    const result=auth.currentUser?.isAnonymous
-      ?await auth.currentUser.linkWithCredential(credential)
-      :await auth.createUserWithEmailAndPassword(email,password);
+    const result=await auth.createUserWithEmailAndPassword(email,password);
     await result.user.sendEmailVerification();
    },
    refreshEmail:async()=>{
@@ -1181,7 +1229,7 @@ async function firebaseCaps(config){
   const assets=config.storageBucket?{upload:async blob=>{const ref=firebase.storage().ref('posts/'+auth.currentUser.uid+'/'+Date.now()+'.jpg');await ref.put(blob,{contentType:blob.type||'image/jpeg'});return{id:await ref.getDownloadURL()}}}:null;
   CAP.backend='firebase';CAP.fn=name=>fns.httpsCallable(name);
   return [fs,user,assets]}
- catch(e){console.error(e);toast('Couldn’t reach Firebase. Your check-ins still work on this phone');return [null,null,null]}}
+ catch(e){console.error(e);return [null,null,null]}}
 const imgSrc=v=>!v?'':/^https:\/\/firebasestorage\.googleapis\.com\//.test(v)?v:/^seed\/[a-z0-9_-]+\.jpg$/.test(v)?v:/^[A-Za-z0-9_-]+$/.test(v)?'/_blob/'+v:'';
 // server-side fraud signals on Firebase (other people's checks stay private); direct queries on claude.ai
 async function fraudSignals(lot,dev){
@@ -1223,26 +1271,28 @@ async function startStreetMap() {
 }
 
 // ---------- boot ----------
-hud();syncHeat();renderPages();$('#onb').style.display='none';
-if(location.hash==='#invite')toast('You were invited! Finish Week 1 and you both get +50');
-{const hm=location.hash.match(/squad=([A-Za-z0-9]{6})/);if(hm){pendingCode=hm[1].toUpperCase();FEED.mode='squad';tab('feed');toast('Join the squad with code '+pendingCode)}}
-$('#evBtn').onclick=()=>tab('events');renderEvents();
-$('#weekCard').onclick=openWeeklySubmission;
-$('#homeOpening').onclick=()=>openOpeningCheck(!CAP.fn);
-if (!drinkNNDemo) startStreetMap();
-if (drinkNNDemo) {
-  $('#onb').style.display='none';
-  openDrinkNNDemo();
-}
 (async()=>{
- if (drinkNNDemo) return;
- let db,user,sample=null,assets,dl=null;
- const config = window.claude ? null : await firebaseConfig();
- if(config){[db,user,assets]=await firebaseCaps(config)}
- else [db,user,sample,assets,dl]=await Promise.all(['db','user','sample','assets','downloads'].map(use));
- Object.assign(CAP,{db,user,sample,assets,dl});
- if(sample&&sample.limits){try{CAP.imgs=!!(await sample.limits()).images}catch(e){}}
- if(user){try{CAP.me=await user.id()}catch(e){}if(CAP.me)names([CAP.me])}
+ setAccountGate(true);
+ const config = await firebaseConfig().catch(() => null);
+ if (!config) { showAccountGate('Firebase is unavailable. Check your connection and try again.'); return; }
+ const [db,user,assets]=await firebaseCaps(config);
+ Object.assign(CAP,{db,user,assets});
+ if (!user) { showAccountGate('Could not connect to sign-in. Check your connection and try again.'); return; }
+ CAP.me=await user.id();
+ if (!CAP.me) { showAccountGate(); return; }
+
+ setAccountGate(false);
+ hud();syncHeat();renderPages();renderEvents();
+ if(location.hash==='#invite')toast('You were invited! Finish Week 1 and you both get +50');
+ const invite=location.hash.match(/squad=([A-Za-z0-9]{6})/);
+ if(invite){pendingCode=invite[1].toUpperCase();FEED.mode='squad';tab('feed');toast('Join the squad with code '+pendingCode)}
+ $('#evBtn').onclick=()=>tab('events');
+ $('#weekCard').onclick=openWeeklySubmission;
+ $('#homeOpening').onclick=()=>openOpeningCheck(false);
+ if (drinkNNDemo) openDrinkNNDemo();
+ else startStreetMap();
+ names([CAP.me]);
  await Promise.all([loadCampaign(),loadCloudAccount()]);
- subscribeFeed();subscribeSocial();syncPlayer();renderPages();renderEvents();cnnRestore().then(()=>renderPages())})();
+ subscribeFeed();subscribeSocial();syncPlayer();renderPages();renderEvents();cnnRestore().then(()=>renderPages());
+})();
 }

@@ -2,7 +2,7 @@ rules_version = '2';
 // Every write is tied to the signed-in user (anonymous or Google). Nobody can edit someone else's data.
 service cloud.firestore {
   match /databases/{database}/documents {
-    function signedIn() { return request.auth != null; }
+    function signedIn() { return request.auth != null && request.auth.token.firebase.sign_in_provider != 'anonymous'; }
     function me() { return request.auth.uid; }
     function staff() { return signedIn() && request.auth.token.staff == true; }
     function writesOwn() { return signedIn() && request.resource.data.uid == me(); }

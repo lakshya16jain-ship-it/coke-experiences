@@ -16,7 +16,7 @@ npm run start
 | --- | --- |
 | [App](http://localhost:5173/) | Home, map, Passport, events, rewards, and account |
 | [About](http://localhost:5173/about.html) | Public campaign explainer and app entry |
-| [DrinkNN practice](http://localhost:5173/?demo=drinknn) | Local live capture and camera/audio feedback without an account |
+| [DrinkNN practice](http://localhost:5173/?demo=drinknn) | Local live capture and camera/audio feedback after sign-in |
 
 On a phone, use an HTTPS deployment or the installed Capacitor build. The map uses attributed OpenStreetMap tiles by default for development. Configure a production tile provider through `window.CCE_MAP_TILES` and `window.CCE_MAP_ATTRIBUTION`. Current location is requested only when users tap the location control.
 
@@ -41,11 +41,11 @@ The web bundle runs inside Capacitor. Expo Go does not run this project.
 ## Connect Firebase and Gemini
 
 1. Authenticate the Firebase CLI using `npx firebase-tools login`. Select the intended Firebase project with `npx firebase-tools use --add`.
-2. Register a Firebase web app, create Firestore, and enable Anonymous and Email/Password Authentication. Enable Google if using account linking through Google. Firebase Hosting supplies web configuration on its default domains. For native or other origins, copy `public/firebase-config.example.js` to `public/firebase-config.js` with the project's public web config.
+2. Register a Firebase web app, create Firestore, and enable Email/Password Authentication. Enable Google if using account linking through Google. Firebase Hosting supplies web configuration on its default domains. For native or other origins, copy `public/firebase-config.example.js` to `public/firebase-config.js` with the project's public web config.
 3. For a connected test deployment, use a Blaze project for Cloud Functions. Provision Cloud Storage if enabling feed photos. Install dependencies in `functions/`.
 4. Set `DRINKNN_GEMINI_API_KEY` via `npx firebase-tools functions:secrets:set DRINKNN_GEMINI_API_KEY`. Set `DRINKNN_GEMINI_MODEL` in `functions/.env.<project-id>` to a Gemini model available to your project that accepts video and structured JSON output. Keep the key in Secret Manager.
-5. Deploy with `npm run deploy -- --only hosting,firestore,functions`. Include Storage rules if the bucket is configured. Before public access, add abuse controls for paid verification calls and review Firebase and Gemini data-processing terms.
-6. Open **Me → Account**, create an account, and follow the email verification link. This account owns the persistent cloud balance, verified stamps, and privacy preferences.
+5. Deploy with `npm run deploy -- --only auth,hosting,firestore,functions`. Include Storage rules if the bucket is configured. Before public access, add abuse controls for paid verification calls and review Firebase and Gemini data-processing terms.
+6. Open the app, create an account, and follow the email verification link. This account owns the persistent cloud balance, verified stamps, and privacy preferences.
 
 ### Configure the campaign
 

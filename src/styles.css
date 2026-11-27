@@ -336,3 +336,17 @@ body{background:var(--bg)}
 .onb .logo,.onb h2,.onb p{color:white}
 .onb .btn{background:white;color:#910008}
 .map-status{position:absolute;z-index:900;left:20px;top:130px;margin:0;padding:8px;background:#fff;color:#251719;border-radius:8px;font-weight:600}
+
+.onb:has(.account-panel){background:#faf4ef;color:#211719;justify-content:flex-start;padding:calc(24px + env(safe-area-inset-top)) 22px calc(24px + env(safe-area-inset-bottom))}
+.account-panel{width:min(100%,460px)}
+.account-panel .account-brand{display:block;color:#a4000a;font:800 18px/1.2 var(--disp);margin-bottom:30px}
+.account-panel h1{color:#27181b;font:800 clamp(34px,8.6vw,54px)/.98 var(--disp);letter-spacing:-.035em;margin:0 0 12px}
+.account-panel p{color:#513f40;font-size:15px;line-height:1.45;max-width:42ch;margin:0 0 22px}
+.account-panel form label{color:#342428;font-weight:700;opacity:1}
+.account-panel .btn{background:#b0000c;color:#fff;min-height:46px}
+.account-panel .btn.ghost{background:transparent;border:1px solid #b0000c;color:#910009}
+.account-panel a{color:#8e0009;font-weight:700}
+.account-panel input{border:1px solid #b8a5a2}
+.account-panel .account-info{margin-top:23px;padding-top:18px;border-top:1px solid #e3d2ce}
+.account-panel .account-info p{margin:4px 0 9px}
+.account-panel p:empty{display:none}
