@@ -1,0 +1,17 @@
+{
+  "detector": {
+    "ignoreRules": [],
+    "ignoreFiles": [],
+    "ignoreValues": [
+      {
+        "rule": "cramped-padding",
+        "value": "*",
+        "files": [
+          "public/about.html"
+        ],
+        "createdAt": "2026-11-27T04:35:35.259Z",
+        "reason": "Claude: .wrap is width:min(100% - 40px,980px) with margin:auto, so hero text keeps a >=20px gutter from the background edge; detector reads padding only"
+      }
+    ]
+  }
+}
