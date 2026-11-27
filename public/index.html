@@ -371,8 +371,10 @@ button.stamp{border:0;background:none;font:inherit;padding:0;cursor:pointer;colo
 button.stamp.done,button.stamp.now{color:var(--ink)}
 .stamp small{display:block;margin-top:3px;font-size:10px;font-weight:600;color:var(--red)}
 .stamp.done small{color:var(--mute)}
+.fx-bit{position:absolute;z-index:40;border-radius:2px;pointer-events:none}
 </style>
 <script src="firebase-config.js"></script>
+<script src="vendor/motion-11.18.2.js"></script>
 </head>
 <body>
 <div class="screen" id="scr">
@@ -422,6 +424,85 @@ button.stamp.done,button.stamp.now{color:var(--ink)}
     <input type="file" id="file" accept="image/*" hidden>
 </div>
 <script>
+// Motion layer, built on Motion (motion.dev, the vanilla-JS sibling of Framer Motion).
+// Every effect is skipped when Motion fails to load or the user prefers reduced motion.
+const FX = (() => {
+  const M = window.Motion;
+  const reduced = () => !M || matchMedia('(prefers-reduced-motion: reduce)').matches;
+  const spring = { type: 'spring', stiffness: 380, damping: 30 };
+  const run = (fn) => { if (reduced()) return null; try { return fn(); } catch (error) { console.warn('Animation skipped', error); return null; } };
+
+  // Content entering the screen: fade and rise, children staggered.
+  function enter(el, { y = 14, delay = 0 } = {}) {
+    if (!el) return;
+    run(() => M.animate(el, { opacity: [0, 1], y: [y, 0] }, { ...spring, delay }));
+  }
+  function stagger(nodes, { y = 16, scale = 1, max = 40, gap = 0.035, delay = 0 } = {}) {
+    const list = [...nodes].slice(0, max);
+    if (!list.length) return;
+    run(() => M.animate(list, { opacity: [0, 1], y: [y, 0], scale: [scale, 1] }, { ...spring, delay: M.stagger(gap, { startDelay: delay }) }));
+  }
+  function page(el) {
+    if (!el) return;
+    enter(el.querySelector('.ph'), { y: -10 });
+    stagger(el.querySelectorAll('.card, .prize, .post, .ev, .season, .grid .stamp, .mem'), { delay: 0.05, max: 60, gap: 0.02 });
+  }
+  function pop(el, amount = 1.18) {
+    if (!el) return;
+    run(() => M.animate(el, { scale: [1, amount, 1] }, { duration: 0.45, ease: 'easeOut' }));
+  }
+  // A stamp landing on the Passport.
+  function stamp(el) {
+    if (!el) return;
+    el.scrollIntoView?.({ block: 'center', behavior: reduced() ? 'auto' : 'smooth' });
+    run(() => M.animate(el, { scale: [2.4, 0.9, 1], rotate: [-18, 4, 0], opacity: [0, 1, 1] }, { duration: 0.7, ease: [0.2, 0.9, 0.25, 1], delay: 0.25 }));
+  }
+  // Points total counting up or down.
+  function count(el, from, to, format = (n) => n) {
+    if (!el) return;
+    if (reduced() || from === to || !Number.isFinite(from)) { el.textContent = format(to); return; }
+    run(() => M.animate(from, to, { duration: Math.min(1.2, 0.4 + Math.abs(to - from) / 800), ease: 'easeOut', onUpdate: (v) => { el.textContent = format(Math.round(v)); } }));
+    pop(el.closest('.pill') || el, 1.1);
+  }
+  // Confetti in Coke red, gold and white from a point on screen.
+  function burst(x = innerWidth / 2, y = innerHeight / 2, count = 26) {
+    run(() => {
+      const host = document.getElementById('scr') || document.body;
+      const box = host.getBoundingClientRect();
+      const colours = ['#E3001B', '#F5B21B', '#FFFFFF', '#B00009'];
+      for (let i = 0; i < count; i++) {
+        const bit = document.createElement('i');
+        const size = 6 + Math.random() * 6;
+        bit.className = 'fx-bit';
+        Object.assign(bit.style, { left: x - box.left + 'px', top: y - box.top + 'px', width: size + 'px', height: size * (Math.random() < 0.5 ? 1 : 0.45) + 'px', background: colours[i % colours.length] });
+        host.appendChild(bit);
+        const angle = (Math.PI * 2 * i) / count + Math.random() * 0.5;
+        const distance = 70 + Math.random() * 110;
+        M.animate(bit, {
+          x: [0, Math.cos(angle) * distance], y: [0, Math.sin(angle) * distance + 90],
+          rotate: [0, (Math.random() - 0.5) * 540], opacity: [1, 1, 0]
+        }, { duration: 1 + Math.random() * 0.5, ease: [0.1, 0.8, 0.3, 1] }).then(() => bit.remove());
+      }
+    });
+  }
+  function burstFrom(el, count) {
+    if (!el) return burst(undefined, undefined, count);
+    const r = el.getBoundingClientRect();
+    burst(r.left + r.width / 2, r.top + r.height / 2, count);
+  }
+  // Springy press feedback on every button.
+  document.addEventListener('pointerdown', (event) => {
+    const button = event.target.closest?.('.btn, .round, nav button, .stamp, .mem, .ev, .home-opening, .week');
+    if (!button || button.disabled) return;
+    run(() => {
+      M.animate(button, { scale: 0.95 }, { type: 'spring', stiffness: 600, damping: 30 });
+      const release = () => { M.animate(button, { scale: 1 }, { type: 'spring', stiffness: 500, damping: 15 }); removeEventListener('pointerup', release); removeEventListener('pointercancel', release); };
+      addEventListener('pointerup', release); addEventListener('pointercancel', release);
+    });
+  }, { passive: true });
+
+  return { enter, stagger, page, pop, stamp, count, burst, burstFrom, reduced };
+})();
 {
 const $=s=>document.querySelector(s), scr=$('#scr');
 const esc=v=>String(v??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
@@ -449,7 +530,9 @@ const save=()=>{try{localStorage.setItem('cce2',JSON.stringify(S))}catch(e){}sav
 const toast=m=>{const t=$('#toast');t.textContent=m;t.classList.add('show');clearTimeout(toast.t);toast.t=setTimeout(()=>t.classList.remove('show'),2400)};
 const fmt=n=>Number(n).toLocaleString('en-CA');
 function hud(){
-  $('#pts').textContent=fmt(CAP.fn?(CAP.verifiedBalance??0):S.pts);
+  const ptsEl=$('#pts'),nextPts=CAP.fn?(CAP.verifiedBalance??0):S.pts;
+  if(hud.shown===undefined)ptsEl.textContent=fmt(nextPts);else if(hud.shown!==nextPts)FX.count(ptsEl,hud.shown,nextPts,fmt);
+  hud.shown=nextPts;
   $('#streak').textContent=CAP.fn?(CAP.streak??0):S.streak;
   const card=$('#weekCard');
   const week=CAP.fn?CAP.activeWeek:S.week;
@@ -647,7 +730,7 @@ $('#weekCard').onclick=()=>{const p=PINS[0];cam.x=p.x;cam.y=p.y+80;openPin(p)};
 
 // ---------- sheet ----------
 const dist=p=>Math.hypot(p.x-AV.x,p.y-AV.y);
-function sheet(html){$('#sheetBody').innerHTML=html;$('#sheet').classList.add('show');$('#scrim').classList.add('show')}
+function sheet(html){$('#sheetBody').innerHTML=html;const opening=!$('#sheet').classList.contains('show');$('#sheet').classList.add('show');$('#scrim').classList.add('show');FX.stagger($('#sheetBody').children,{y:10,gap:.03,delay:opening?.12:0,max:12})}
 function closeSheet(){$('#sheet').classList.remove('show');$('#scrim').classList.remove('show');EVS.open=null}
 $('#scrim').onclick=closeSheet;
 function openPin(p){
@@ -1162,6 +1245,7 @@ function showAccountGate(message) {
       <a href="about.html#drinknn">See how DrinkNN works</a>
     </div>
   </section>`;
+  FX.stagger(gate.querySelector('.account-panel').children, { y: 24, gap: .07, delay: .1 });
   $('#startAccount').onsubmit = async event => {
     event.preventDefault();
     const form = event.currentTarget;
@@ -1318,8 +1402,14 @@ async function submitSelfie(check) {
     const bonus = b ? [b.featured ? '2× this week' : '', b.streak > 1 ? b.streak + '-week streak ×' + b.streakMultiplier.toFixed(1) : '', b.squadmates ? 'squad ×' + b.squadMultiplier : ''].filter(Boolean).join(', ') : '';
     status.textContent = `First verified. Your Passport is stamped${data.points ? ' and +' + data.points + ' pts added' : ''}${bonus ? ' (' + bonus + ')' : ''}.` +
       (check.keep && data.saved === false ? ' The photo couldn’t be saved to Memories.' : '');
-    acts('<button class="btn" id="weeklyDone">Done</button>');
-    $('#weeklyDone').onclick = () => $('#flowX').click();
+    acts('<button class="btn" id="weeklyDone">See my stamp</button>');
+    FX.burstFrom(status, 34);
+    FX.pop(status, 1.06);
+    $('#weeklyDone').onclick = () => {
+      $('#flowX').click();
+      tab('passport');
+      FX.stamp(document.querySelector(`#pg-passport [data-week="${check.week}"] b`));
+    };
   } catch (error) {
     if (F !== check) return;
     status.textContent = error.message;
@@ -1783,6 +1873,7 @@ async function redeemCloud(id,button){
  button.disabled=true;
  try{const{data}=await CAP.fn('redeemReward')({reward:id});
   CAP.redemptions=[{id:data.id,name:data.name,code:data.code,cost:r.cost},...(CAP.redemptions||[])];
+  FX.burstFrom(button,30);
   renderCloudRewards();
   if(data.code)showRewardCode({name:data.name,code:data.code});else toast('You’re entered in the Week 52 draw. Good luck!')}
  catch(e){button.disabled=false;toast(e.message)}}
@@ -1844,7 +1935,9 @@ function confirmDelete(){
 
 // ---------- tabs ----------
 function tab(t){document.querySelectorAll('nav button').forEach(b=>{if(b.dataset.tab===t)b.setAttribute('aria-current','page');else b.removeAttribute('aria-current')});
- document.querySelectorAll('.page').forEach(p=>p.classList.toggle('show',p.id==='pg-'+t));if(t==='fraud'){document.querySelector('nav button[data-tab=me]').setAttribute('aria-current','page')}if(t==='events'){document.querySelector('nav button[data-tab=map]').setAttribute('aria-current','page');renderEvents()}closeSheet()}
+ const was=document.querySelector('.page.show')?.id;
+ document.querySelectorAll('.page').forEach(p=>p.classList.toggle('show',p.id==='pg-'+t));
+ if(was!=='pg-'+t)FX.page($('#pg-'+t));if(t==='fraud'){document.querySelector('nav button[data-tab=me]').setAttribute('aria-current','page')}if(t==='events'){document.querySelector('nav button[data-tab=map]').setAttribute('aria-current','page');renderEvents()}closeSheet()}
 document.querySelectorAll('nav button').forEach(b=>b.onclick=()=>tab(b.dataset.tab));
 
 // ---------- onboarding ----------
@@ -2196,6 +2289,7 @@ async function startStreetMap() {
  if (!CAP.me) { showAccountGate(); return; }
 
  setAccountGate(false);
+ FX.stagger([$('header.home'),$('.tools'),$('#homeOpening'),$('#weekCard'),$('nav')],{y:18,gap:.06,delay:.1});
  hud();syncHeat();renderPages();renderEvents();
  if(location.hash==='#invite')toast('You were invited! Finish Week 1 and you both get +50');
  const invite=location.hash.match(/squad=([A-Za-z0-9]{6})/);

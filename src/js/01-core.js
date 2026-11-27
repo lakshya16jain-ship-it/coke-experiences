@@ -25,7 +25,9 @@ const save=()=>{try{localStorage.setItem('cce2',JSON.stringify(S))}catch(e){}sav
 const toast=m=>{const t=$('#toast');t.textContent=m;t.classList.add('show');clearTimeout(toast.t);toast.t=setTimeout(()=>t.classList.remove('show'),2400)};
 const fmt=n=>Number(n).toLocaleString('en-CA');
 function hud(){
-  $('#pts').textContent=fmt(CAP.fn?(CAP.verifiedBalance??0):S.pts);
+  const ptsEl=$('#pts'),nextPts=CAP.fn?(CAP.verifiedBalance??0):S.pts;
+  if(hud.shown===undefined)ptsEl.textContent=fmt(nextPts);else if(hud.shown!==nextPts)FX.count(ptsEl,hud.shown,nextPts,fmt);
+  hud.shown=nextPts;
   $('#streak').textContent=CAP.fn?(CAP.streak??0):S.streak;
   const card=$('#weekCard');
   const week=CAP.fn?CAP.activeWeek:S.week;

@@ -16,12 +16,13 @@
     "cap:permissions": "node scripts/cap-permissions.mjs"
   },
   "devDependencies": {
-    "firebase-admin": "^12.6.0",
+    "@capacitor/android": "^7.0.0",
     "@capacitor/cli": "^7.0.0",
     "@capacitor/core": "^7.0.0",
-    "@capacitor/android": "^7.0.0",
-    "@capacitor/ios": "^7.0.0",
     "@capacitor/filesystem": "^7.0.0",
-    "@capacitor/share": "^7.0.0"
+    "@capacitor/ios": "^7.0.0",
+    "@capacitor/share": "^7.0.0",
+    "firebase-admin": "^12.6.0",
+    "motion": "^11.18.2"
   }
 }

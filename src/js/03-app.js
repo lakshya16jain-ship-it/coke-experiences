@@ -1,6 +1,6 @@
 // ---------- sheet ----------
 const dist=p=>Math.hypot(p.x-AV.x,p.y-AV.y);
-function sheet(html){$('#sheetBody').innerHTML=html;$('#sheet').classList.add('show');$('#scrim').classList.add('show')}
+function sheet(html){$('#sheetBody').innerHTML=html;const opening=!$('#sheet').classList.contains('show');$('#sheet').classList.add('show');$('#scrim').classList.add('show');FX.stagger($('#sheetBody').children,{y:10,gap:.03,delay:opening?.12:0,max:12})}
 function closeSheet(){$('#sheet').classList.remove('show');$('#scrim').classList.remove('show');EVS.open=null}
 $('#scrim').onclick=closeSheet;
 function openPin(p){
@@ -515,6 +515,7 @@ function showAccountGate(message) {
       <a href="about.html#drinknn">See how DrinkNN works</a>
     </div>
   </section>`;
+  FX.stagger(gate.querySelector('.account-panel').children, { y: 24, gap: .07, delay: .1 });
   $('#startAccount').onsubmit = async event => {
     event.preventDefault();
     const form = event.currentTarget;
@@ -671,8 +672,14 @@ async function submitSelfie(check) {
     const bonus = b ? [b.featured ? '2× this week' : '', b.streak > 1 ? b.streak + '-week streak ×' + b.streakMultiplier.toFixed(1) : '', b.squadmates ? 'squad ×' + b.squadMultiplier : ''].filter(Boolean).join(', ') : '';
     status.textContent = `First verified. Your Passport is stamped${data.points ? ' and +' + data.points + ' pts added' : ''}${bonus ? ' (' + bonus + ')' : ''}.` +
       (check.keep && data.saved === false ? ' The photo couldn’t be saved to Memories.' : '');
-    acts('<button class="btn" id="weeklyDone">Done</button>');
-    $('#weeklyDone').onclick = () => $('#flowX').click();
+    acts('<button class="btn" id="weeklyDone">See my stamp</button>');
+    FX.burstFrom(status, 34);
+    FX.pop(status, 1.06);
+    $('#weeklyDone').onclick = () => {
+      $('#flowX').click();
+      tab('passport');
+      FX.stamp(document.querySelector(`#pg-passport [data-week="${check.week}"] b`));
+    };
   } catch (error) {
     if (F !== check) return;
     status.textContent = error.message;
@@ -1136,6 +1143,7 @@ async function redeemCloud(id,button){
  button.disabled=true;
  try{const{data}=await CAP.fn('redeemReward')({reward:id});
   CAP.redemptions=[{id:data.id,name:data.name,code:data.code,cost:r.cost},...(CAP.redemptions||[])];
+  FX.burstFrom(button,30);
   renderCloudRewards();
   if(data.code)showRewardCode({name:data.name,code:data.code});else toast('You’re entered in the Week 52 draw. Good luck!')}
  catch(e){button.disabled=false;toast(e.message)}}
@@ -1197,7 +1205,9 @@ function confirmDelete(){
 
 // ---------- tabs ----------
 function tab(t){document.querySelectorAll('nav button').forEach(b=>{if(b.dataset.tab===t)b.setAttribute('aria-current','page');else b.removeAttribute('aria-current')});
- document.querySelectorAll('.page').forEach(p=>p.classList.toggle('show',p.id==='pg-'+t));if(t==='fraud'){document.querySelector('nav button[data-tab=me]').setAttribute('aria-current','page')}if(t==='events'){document.querySelector('nav button[data-tab=map]').setAttribute('aria-current','page');renderEvents()}closeSheet()}
+ const was=document.querySelector('.page.show')?.id;
+ document.querySelectorAll('.page').forEach(p=>p.classList.toggle('show',p.id==='pg-'+t));
+ if(was!=='pg-'+t)FX.page($('#pg-'+t));if(t==='fraud'){document.querySelector('nav button[data-tab=me]').setAttribute('aria-current','page')}if(t==='events'){document.querySelector('nav button[data-tab=map]').setAttribute('aria-current','page');renderEvents()}closeSheet()}
 document.querySelectorAll('nav button').forEach(b=>b.onclick=()=>tab(b.dataset.tab));
 
 // ---------- onboarding ----------
@@ -1549,6 +1559,7 @@ async function startStreetMap() {
  if (!CAP.me) { showAccountGate(); return; }
 
  setAccountGate(false);
+ FX.stagger([$('header.home'),$('.tools'),$('#homeOpening'),$('#weekCard'),$('nav')],{y:18,gap:.06,delay:.1});
  hud();syncHeat();renderPages();renderEvents();
  if(location.hash==='#invite')toast('You were invited! Finish Week 1 and you both get +50');
  const invite=location.hash.match(/squad=([A-Za-z0-9]{6})/);

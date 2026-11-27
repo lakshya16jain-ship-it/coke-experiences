@@ -359,3 +359,4 @@ button.stamp{border:0;background:none;font:inherit;padding:0;cursor:pointer;colo
 button.stamp.done,button.stamp.now{color:var(--ink)}
 .stamp small{display:block;margin-top:3px;font-size:10px;font-weight:600;color:var(--red)}
 .stamp.done small{color:var(--mute)}
+.fx-bit{position:absolute;z-index:40;border-radius:2px;pointer-events:none}
