@@ -117,7 +117,7 @@ def test_first_policy():
     assert policy.decide_first({**ok, "required_met": False}, CLEAN, ROUTINE, SPEC)[0] == "more_evidence"
     assert policy.decide_first(ok, {"flags": ["exact_replay_other_account"]}, ROUTINE, SPEC)[0] == "reject"
     assert policy.decide_first(ok, CLEAN, {"route": "review"}, SPEC)[0] == "review"
-    assert policy.decide_first(ok, {"flags": ["possible_screen_recapture"]}, ROUTINE, SPEC)[0] == "more_evidence"
+    assert policy.decide_first(ok, {"flags": ["possible_screen_recapture"]}, ROUTINE, SPEC)[0] == "review"
 
 
 def test_drink_policy_never_accepts_unknown_brand():

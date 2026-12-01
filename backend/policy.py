@@ -30,14 +30,15 @@ def decide_first(result: dict, integrity: dict, risk: dict, spec: dict) -> tuple
     for rule in (_integrity(integrity), _risk(risk)):
         if rule:
             return rule[0], [rule[1]]
-    if "possible_screen_recapture" in integrity["flags"]:
-        return MORE, ["It looks like a photo of a screen or print. Take the photo yourself in the app."]
     if not result["enough_people"]:
         need = spec.get("min_people", 1)
         return MORE, [f"This First needs {need} {'person' if need == 1 else 'people'} in the photo."]
     if not result["required_met"]:
         wanted = ", ".join(spec["required_evidence"][:2])
         return MORE, [f"We couldn't see the First. Show more of where you are or what you're doing (for example: {wanted})."]
+    # The recapture signal is an untrained heuristic: it never rejects on its own, it only asks a person to look.
+    if "possible_screen_recapture" in integrity["flags"]:
+        return REVIEW, ["A person will take a quick look at this one."]
     return ACCEPT, ["First verified."]
 
 

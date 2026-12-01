@@ -1,7 +1,7 @@
 {
   "_comment": "Zero-shot labels for the DrinkNN brand check (CLIP). Only 'eligible' labels count. The classifier abstains ('unknown') when no label clears min_probability or the top two are within min_margin. Brand is never inferred from colour: look-alike red drinks and cups are explicit distractors. Prompts avoid negation ('not Coca-Cola'), which CLIP handles poorly.",
   "version": 2,
-  "min_probability": 0.45,
+  "min_probability": 0.3,
   "min_margin": 0.12,
   "labels": [
     {"id": "coca-cola-can", "prompt": "a red Coca-Cola can with the white Coca-Cola script logo", "eligible": true},
