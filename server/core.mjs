@@ -46,6 +46,34 @@ export function requireVerified(auth, message = 'Sign in first.') {
   return uid;
 }
 
+// Vision verdicts on untrusted images (a selfie, or still frames from a short video).
+// OpenAI when OPENAI_API_KEY is set (OPENAI_MODEL optional, default gpt-5.4-mini); otherwise Gemini.
+// The schema is strict JSON Schema: every property required, no extra properties.
+import OpenAI from 'openai';
+let openai = null;
+export const visionConfigured = () => !!(process.env.OPENAI_API_KEY || (process.env.GEMINI_API_KEY && process.env.GEMINI_MODEL));
+export async function vision(prompt, images, name, schema) {
+  if (process.env.OPENAI_API_KEY) {
+    openai ??= new OpenAI({ timeout: 40_000, maxRetries: 1 });
+    const completion = await openai.chat.completions.create({
+      model: process.env.OPENAI_MODEL || 'gpt-5.4-mini',
+      reasoning_effort: 'low',
+      response_format: { type: 'json_schema', json_schema: { name, strict: true, schema } },
+      messages: [{ role: 'user', content: [
+        { type: 'text', text: prompt },
+        ...images.map(data => ({ type: 'image_url', image_url: { url: 'data:image/jpeg;base64,' + data, detail: 'high' } }))
+      ] }]
+    });
+    const choice = completion.choices[0];
+    if (choice?.message?.refusal) throw new Error('Verification provider declined: ' + choice.message.refusal);
+    return JSON.parse(choice?.message?.content ?? 'null');
+  }
+  return gemini([{ text: prompt }, ...images.map(data => ({ inlineData: { mimeType: 'image/jpeg', data } }))], toGemini(schema));
+}
+const toGemini = schema => schema.type === 'object'
+  ? { type: 'OBJECT', required: schema.required, properties: Object.fromEntries(Object.entries(schema.properties).map(([k, v]) => [k, toGemini(v)])) }
+  : { type: schema.type.toUpperCase() };
+
 // Calls Gemini with untrusted media and a JSON response schema.
 export async function gemini(parts, schema) {
   const key = process.env.GEMINI_API_KEY;

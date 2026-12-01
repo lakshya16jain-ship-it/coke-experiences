@@ -13,7 +13,9 @@
     "schedule": "node scripts/schedule.mjs",
     "cap:android": "npm run build && npx cap add android && node scripts/cap-permissions.mjs && npx cap sync android",
     "cap:ios": "npm run build && npx cap add ios && node scripts/cap-permissions.mjs && npx cap sync ios",
-    "cap:permissions": "node scripts/cap-permissions.mjs"
+    "cap:permissions": "node scripts/cap-permissions.mjs",
+    "ai:warm": "node scripts/ai-warm.mjs on",
+    "ai:sleep": "node scripts/ai-warm.mjs off"
   },
   "devDependencies": {
     "@capacitor/android": "^7.0.0",
@@ -25,6 +27,7 @@
     "motion": "^11.18.2"
   },
   "dependencies": {
-    "firebase-admin": "^12.7.0"
+    "firebase-admin": "^12.7.0",
+    "openai": "^7.66.0"
   }
 }

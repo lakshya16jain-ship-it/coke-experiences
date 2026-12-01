@@ -319,6 +319,7 @@ function openDrinkNNDemo() { openOpeningCheck(true); }
 
 // DrinkNN (optional bonus): a short live video of you enjoying a Coca-Cola. No package or seal steps.
 function openOpeningCheck(demo = false) {
+  wakeVerify();
   F = { opening: true, demo, pkg: 'still' };
   $('#flow').classList.add('show');
   $('#flow').classList.add('opening');
@@ -377,6 +378,29 @@ async function runOpeningCheck(check) {
   }
 }
 
+// Still JPEG frames (base64), evenly spaced through a recorded clip. The vision check reads images, not video.
+async function clipFrames(blob, count) {
+  const url = URL.createObjectURL(blob), video = document.createElement('video');
+  video.muted = true; video.playsInline = true; video.preload = 'auto'; video.src = url;
+  const once = (event) => new Promise((ok, no) => { video.addEventListener(event, ok, { once: true }); video.addEventListener('error', () => no(new Error('Could not read the recording.')), { once: true }); });
+  try {
+    await once('loadedmetadata');
+    if (!isFinite(video.duration)) { video.currentTime = 1e6; await once('seeked'); }  // MediaRecorder webm reports no duration until seeked
+    const duration = isFinite(video.duration) && video.duration > 0 ? video.duration : 4;
+    const scale = Math.min(1, 640 / Math.max(video.videoWidth, video.videoHeight));
+    const canvas = document.createElement('canvas');
+    canvas.width = Math.round(video.videoWidth * scale); canvas.height = Math.round(video.videoHeight * scale);
+    const frames = [];
+    for (let i = 0; i < count; i++) {
+      video.currentTime = duration * (i + 0.5) / count;
+      await once('seeked');
+      canvas.getContext('2d').drawImage(video, 0, 0, canvas.width, canvas.height);
+      frames.push(canvas.toDataURL('image/jpeg', 0.8).split(',')[1]);
+    }
+    return frames;
+  } finally { URL.revokeObjectURL(url); }
+}
+
 // Verification models backend (FirstNN / DrinkNN / FraudNN). Plan 09 flow: upload -> PUT -> finalize -> poll.
 // The server decides and credits points; the app only shows the authoritative result.
 async function verifyWithModels(kind, blob, week, onState = () => {}) {
@@ -414,21 +438,10 @@ async function submitOpeningCheck(check) {
   view('<p class="note" role="status">Checking your video…</p>');
   acts('');
   const clip = check.clip;
-  if (!window.CCE_VERIFY_API && clip.size > 3_000_000) {
-    showOpeningResult(check, { title: 'Recording too large', detail: 'Try a new recording.' });
-    return;
-  }
   try {
-    const video = await new Promise((resolve, reject) => {
-      const reader = new FileReader();
-      reader.onload = () => resolve(String(reader.result).split(',')[1]);
-      reader.onerror = () => reject(new Error('Could not read the recording.'));
-      reader.readAsDataURL(clip);
-    });
-    const mimeType = clip.type.split(';')[0];
     const { data } = window.CCE_VERIFY_API
       ? { data: await verifyWithModels('drink', clip, null, text => { const s = $('#view .note'); if (s) s.textContent = text; }) }
-      : await CAP.fn('verifyOpening')({ id: check.session, mimeType, video });
+      : await CAP.fn('verifyOpening')({ id: check.session, frames: await clipFrames(clip, 6) });
     if (F !== check) return;
     check.clip = null;
     showOpeningResult(check, {
@@ -606,6 +619,7 @@ function stopSelfieCamera() {
 // Any First can be done at any time. Doing it in its own (featured) week doubles the points.
 const expectedPoints = week => pointsForWeek(week) * (week === CAP.activeWeek ? 2 : 1);
 function openWeeklySubmission(week = CAP.activeWeek) {
+  wakeVerify();
   if (typeof week !== 'number') week = CAP.activeWeek;
   if (!week) { toast('Pick a First from your Passport.'); tab('passport'); return; }
   if (!CAP.user?.verified?.()) { toast('Sign in from Me → Account before submitting.'); return; }
@@ -1769,8 +1783,12 @@ async function startStreetMap() {
   }
 }
 
+// Wakes the verification backend early (it sleeps when idle), so models are loaded by the time a photo or video is sent.
+let wokeAt=0;
+function wakeVerify(){if(!window.CCE_VERIFY_API||Date.now()-wokeAt<120000)return;wokeAt=Date.now();fetch(String(window.CCE_VERIFY_API).replace(/\/$/,'')+'/healthz',{mode:'cors',cache:'no-store'}).catch(()=>{})}
 // ---------- boot ----------
 (async()=>{
+ wakeVerify();
  if(new URLSearchParams(location.search).get('demo')==='house'){startHouseDemo();return}
  setAccountGate(true);
  const config = await firebaseConfig().catch(() => null);
