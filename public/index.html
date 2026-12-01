@@ -1178,15 +1178,15 @@ const FRAUD_SAMPLE=(()=>{
  const now=Date.now(),out=[];let seed=7;const rnd=()=>(seed=(seed*9301+49297)%233280)/233280;
  for(let i=0;i<60;i++){
   let uid='s'+(i%41),device='d'+String(i*7919%100003).padStart(6,'0'),lot=i%9===0?null:'L'+(1000+i*37%900),flags=[],score=Math.round(rnd()*24);
-  if(i%11===3){device='d777201';uid='s'+(90+i%3)}                       // one phone, several accounts
+  let media=null;if(i%11===3){media='m81f2c';uid='s'+(90+i)}            // the same photo sent from several accounts
   if(i%10===6){lot='L4421';uid='s'+(60+i)}                              // same can code across accounts
   if(rnd()<.18){flags.push('No opening sound');score+=18}
   if(rnd()<.12){flags.push('Brand not confirmed');score+=15}
-  if(device==='d777201'){flags.push('Several accounts on this phone');score+=35}
+  if(media){flags.push('Same photo as another account');score+=35}
   if(lot==='L4421'){flags.push('Can code used by other accounts');score+=35}
   if(rnd()<.07){flags.push('Burst of checks in 24 h');score+=25}
   score=Math.min(97,score);
-  out.push({id:'sample-'+i,uid,device,lot,flags,score,decision:score>=60?'reject':score>=30?'review':'approve',place:places[i%places.length],
+  out.push({id:'sample-'+i,uid,device,lot,media,flags,score,decision:score>=60?'reject':score>=30?'review':'approve',place:places[i%places.length],
    ts:now-Math.round(i*72*60*1000*(.6+rnd())),psst:rnd()<.8?Math.round(8+rnd()*14):0,cnn:rnd()<.7,sample:true})}
  return out})();
 function subscribeFraud(){if(FR.sub||!CAP.db)return;FR.sub=true;CAP.db.collection('checks').orderBy('ts','desc').limit(300).onSnapshot(s=>{FR.checks=s.docs.map(d=>({id:d.id,...d.data()}));FR.status='ok';renderFraud()},()=>{FR.status='err';renderFraud()})}
@@ -1194,8 +1194,8 @@ async function renderFraud(){
  const pg=$('#pg-fraud');if(!pg||!pg.classList.contains('show'))return;
  const sample=!FR.checks.length,C=sample?FRAUD_SAMPLE:FR.checks,n=C.length,by=k=>C.filter(c=>c.decision===k).length;
  const bins=Array.from({length:10},(_,i)=>C.filter(c=>Math.min(9,Math.floor((+c.score||0)/10))===i).length),mx=Math.max(1,...bins);
- const dev={},lot={};for(const c of C){(dev[c.device]=dev[c.device]||new Set()).add(c.uid);if(c.lot)(lot[c.lot]=lot[c.lot]||new Set()).add(c.uid)}
- const rings=[...Object.entries(dev).filter(([k,v])=>v.size>1).map(([k,v])=>['Phone '+k.slice(0,6),v.size+' accounts on one phone']),...Object.entries(lot).filter(([k,v])=>v.size>=5).map(([k,v])=>['Can code '+k,v.size+' accounts, same can code'])];
+ const dev={},lot={},media={};for(const c of C){(dev[c.device]=dev[c.device]||new Set()).add(c.uid);if(c.lot)(lot[c.lot]=lot[c.lot]||new Set()).add(c.uid);if(c.media)(media[c.media]=media[c.media]||new Set()).add(c.uid)}
+ const rings=[...Object.entries(media).filter(([k,v])=>v.size>1).map(([k,v])=>['Same photo','sent by '+v.size+' accounts']),...Object.entries(dev).filter(([k,v])=>v.size>1).map(([k,v])=>['Phone '+k.slice(0,6),v.size+' accounts on one phone']),...Object.entries(lot).filter(([k,v])=>v.size>=5).map(([k,v])=>['Can code '+k,v.size+' accounts, same can code'])];
  const flagCount={};for(const c of C)for(const fl of (c.flags||[]))flagCount[fl]=(flagCount[fl]||0)+1;
  const topFlags=Object.entries(flagCount).sort((a,b)=>b[1]-a[1]).slice(0,6);
  const canAct=sample||(CAP.user&&CAP.user.canEdit?await CAP.user.canEdit().catch(()=>false):false);
