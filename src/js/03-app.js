@@ -272,19 +272,35 @@ async function scoreCheck(F){
 
 // ---------- fraud console ----------
 const FR={checks:[],status:'loading',sub:false};
+// Sample checks for the console until real ones arrive (and in demo mode). Every one is marked sample:true.
+const FRAUD_SAMPLE=(()=>{
+ const places=['Laurier Brick','UW Plaza','Waterloo Park','Uptown Square','Columbia Lake','Conestoga Mall','King & Univ.','Kitchener Market'];
+ const now=Date.now(),out=[];let seed=7;const rnd=()=>(seed=(seed*9301+49297)%233280)/233280;
+ for(let i=0;i<60;i++){
+  let uid='s'+(i%41),device='d'+String(i*7919%100003).padStart(6,'0'),lot=i%9===0?null:'L'+(1000+i*37%900),flags=[],score=Math.round(rnd()*24);
+  if(i%11===3){device='d777201';uid='s'+(90+i%3)}                       // one phone, several accounts
+  if(i%10===6){lot='L4421';uid='s'+(60+i)}                              // same can code across accounts
+  if(rnd()<.18){flags.push('No opening sound');score+=18}
+  if(rnd()<.12){flags.push('Brand not confirmed');score+=15}
+  if(device==='d777201'){flags.push('Several accounts on this phone');score+=35}
+  if(lot==='L4421'){flags.push('Can code used by other accounts');score+=35}
+  if(rnd()<.07){flags.push('Burst of checks in 24 h');score+=25}
+  score=Math.min(97,score);
+  out.push({id:'sample-'+i,uid,device,lot,flags,score,decision:score>=60?'reject':score>=30?'review':'approve',place:places[i%places.length],
+   ts:now-Math.round(i*72*60*1000*(.6+rnd())),psst:rnd()<.8?Math.round(8+rnd()*14):0,cnn:rnd()<.7,sample:true})}
+ return out})();
 function subscribeFraud(){if(FR.sub||!CAP.db)return;FR.sub=true;CAP.db.collection('checks').orderBy('ts','desc').limit(300).onSnapshot(s=>{FR.checks=s.docs.map(d=>({id:d.id,...d.data()}));FR.status='ok';renderFraud()},()=>{FR.status='err';renderFraud()})}
 async function renderFraud(){
  const pg=$('#pg-fraud');if(!pg||!pg.classList.contains('show'))return;
- if(!CAP.db){pg.innerHTML='<div class="row"><h2 style="flex:1">Fraud console</h2><button class="btn sm ghost" id="frX">Close</button></div><div class="empty">Needs you signed in on claude.ai.</div>';$('#frX').onclick=()=>tab('me');return}
- const C=FR.checks,n=C.length,by=k=>C.filter(c=>c.decision===k).length;
+ const sample=!FR.checks.length,C=sample?FRAUD_SAMPLE:FR.checks,n=C.length,by=k=>C.filter(c=>c.decision===k).length;
  const bins=Array.from({length:10},(_,i)=>C.filter(c=>Math.min(9,Math.floor((+c.score||0)/10))===i).length),mx=Math.max(1,...bins);
  const dev={},lot={};for(const c of C){(dev[c.device]=dev[c.device]||new Set()).add(c.uid);if(c.lot)(lot[c.lot]=lot[c.lot]||new Set()).add(c.uid)}
  const rings=[...Object.entries(dev).filter(([k,v])=>v.size>1).map(([k,v])=>['Phone '+k.slice(0,6),v.size+' accounts on one phone']),...Object.entries(lot).filter(([k,v])=>v.size>=5).map(([k,v])=>['Can code '+k,v.size+' accounts, same can code'])];
  const flagCount={};for(const c of C)for(const fl of (c.flags||[]))flagCount[fl]=(flagCount[fl]||0)+1;
  const topFlags=Object.entries(flagCount).sort((a,b)=>b[1]-a[1]).slice(0,6);
- const canAct=CAP.user&&CAP.user.canEdit?await CAP.user.canEdit().catch(()=>false):false;
+ const canAct=sample||(CAP.user&&CAP.user.canEdit?await CAP.user.canEdit().catch(()=>false):false);
  const queue=C.filter(c=>c.decision==='review').slice(0,12);
- pg.innerHTML=`<header class="ph"><div class="row"><h2 style="flex:1">Fraud console</h2><button class="btn sm ghost" id="frX">Close</button></div><p>Live from every DrinkNN check${n?'':'. No checks yet'}</p></header>
+ pg.innerHTML=`<header class="ph"><div class="row"><h2 style="flex:1">Fraud console</h2><button class="btn sm ghost" id="frX">Close</button></div><p>${sample?'Sample data until the first real checks arrive':'Live from every DrinkNN check'}</p></header>
  <div style="display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px;margin-bottom:12px">${[['Checks',n],['Approved',n?Math.round(by('approve')/n*100)+'%':'–'],['In review',by('review')],['Rejected',by('reject')]].map(k=>`<div class="card" style="margin:0"><small style="color:var(--mute)">${k[0]}</small><div class="big" style="font-size:30px">${esc(k[1])}</div></div>`).join('')}</div>
  <div class="card"><b>Risk scores</b><div style="display:flex;align-items:flex-end;gap:4px;height:90px;margin-top:10px">${bins.map((b,i)=>`<div title="${i*10}-${i*10+9}: ${b}" style="flex:1;height:${Math.max(3,b/mx*100)}%;background:${i>=6?'#E84B4B':i>=3?'#E8A21B':'#2BB673'};border-radius:4px 4px 0 0"></div>`).join('')}</div><div style="display:flex;justify-content:space-between;font-size:12px;color:var(--mute);margin-top:4px"><span>0 safe</span><span>review 30</span><span>reject 60</span><span>100</span></div></div>
  <div class="card"><b>Possible fraud rings</b>${rings.length?rings.map(r=>`<div class="rw"><b>${esc(r[0])}</b><span class="cost" style="color:#A80014">${esc(r[1])}</span></div>`).join(''):'<div class="rw"><span style="color:var(--mute)">None found</span></div>'}</div>
@@ -292,7 +308,9 @@ async function renderFraud(){
  <div class="card"><b>Review queue</b>${queue.length?queue.map(c=>`<div class="rw" style="flex-wrap:wrap"><div style="flex:1;min-width:150px"><b>${esc(c.place||'Check-in')}: ${esc(c.score)}</b><small>${esc((c.flags||[]).slice(0,2).join(', '))}${c.sample?' (sample)':''}</small></div>${canAct?`<button class="btn sm" data-ok="${esc(c.id)}">Approve</button><button class="btn sm ghost" data-no="${esc(c.id)}">Reject</button>`:''}</div>`).join(''):'<div class="rw"><span style="color:var(--mute)">Empty</span></div>'}${canAct?'':'<small style="color:var(--mute)">Only editors can approve or reject.</small>'}</div>
  <div class="card"><b>Latest checks</b>${C.slice(0,15).map(c=>`<div class="rw"><span style="width:34px;font:700 15px var(--f);color:${c.decision==='approve'?'#1F8A4C':c.decision==='review'?'#B27300':'#A80014'}">${esc(c.score)}</span><div style="flex:1"><b>${esc(c.place||'')}</b><small>${esc(ago(+c.ts||0))}, psst ${c.psst?'+'+esc(c.psst)+' dB':'none'}, ${c.cnn?'CNN':'AI'}${c.sample?' (sample)':''}</small></div></div>`).join('')}</div>`;
  $('#frX').onclick=()=>tab('me');
- pg.querySelectorAll('[data-ok],[data-no]').forEach(b=>b.onclick=()=>{const id=b.dataset.ok||b.dataset.no;CAP.db.doc('checks/'+id).update({decision:b.dataset.ok?'approve':'reject',reviewed:Date.now()}).catch(()=>toast('Couldn’t update'))})}
+ pg.querySelectorAll('[data-ok],[data-no]').forEach(b=>b.onclick=()=>{const id=b.dataset.ok||b.dataset.no;
+  if(sample){const c=FRAUD_SAMPLE.find(x=>x.id===id);if(c){c.decision=b.dataset.ok?'approve':'reject';toast(b.dataset.ok?'Approved (sample)':'Rejected (sample)');renderFraud()}return}
+  CAP.db.doc('checks/'+id).update({decision:b.dataset.ok?'approve':'reject',reviewed:Date.now()}).catch(()=>toast('Couldn’t update'))})}
 
 // ---------- check-in flow ----------
 let F=null;
@@ -1700,6 +1718,16 @@ async function fraudSignals(lot,dev){
   const s3=await CAP.db.collection('checks').where('uid','==',CAP.me||'-').orderBy('ts','desc').limit(10).get();o.mine24=s3.docs.filter(d=>Date.now()-(+d.data().ts)<864e5).length;return o}
  catch(e){return null}}
 
+const WATERLOO_SPOTS = [
+  ['Waterloo Park', 'Picnics, the first snowfall, skating at Silver Lake', 43.4657, -80.5287],
+  ['Uptown Waterloo Public Square', 'Festivals, outdoor movies and the winter rink', 43.4651, -80.5226],
+  ['University of Waterloo', 'Campus Firsts with your house', 43.4723, -80.5449],
+  ['Wilfrid Laurier University', 'Campus Firsts with your house', 43.4738, -80.5275],
+  ['Columbia Lake', 'Trails and the first fall colours', 43.4743, -80.5567],
+  ['Conestoga Mall', 'First Boxing Day sale', 43.4975, -80.5281],
+  ["St. Jacobs Farmers' Market", 'First maple syrup and apple fritters', 43.5098, -80.5543],
+  ['Kitchener Market', 'Saturday market breakfast', 43.4475, -80.4879],
+];
 async function startStreetMap() {
   const host = $('#realMap'), status = host.querySelector('.map-status');
   try {
@@ -1714,15 +1742,26 @@ async function startStreetMap() {
     layer.once('tileload', () => { loaded = true; status.remove(); });
     layer.on('tileerror', () => { if (!loaded) status.textContent = 'Map tiles unavailable. Check your connection.'; });
     layer.addTo(map);
-    let marker;
+    // Places in Waterloo Region where Firsts happen.
+    for (const [name, what, lat, lng] of WATERLOO_SPOTS)
+      L.circleMarker([lat, lng], { radius: 7, color: '#fff', weight: 2, fillColor: '#E30613', fillOpacity: 1 })
+        .bindPopup(`<b>${esc(name)}</b><br>${esc(what)}`).addTo(map);
+    // Live location: once allowed, the dot follows you (watchPosition) with an accuracy ring.
+    let marker, ring, watch = null, first = true;
     $('#meBtn').onclick = () => {
       if (!navigator.geolocation) { toast('Location is unavailable.'); return; }
-      navigator.geolocation.getCurrentPosition(({ coords }) => {
+      if (watch !== null) { map.setView(marker.getLatLng(), 16); return; }
+      first = true;
+      watch = navigator.geolocation.watchPosition(({ coords }) => {
         const position = [coords.latitude, coords.longitude];
-        if (marker) marker.setLatLng(position);
-        else marker = L.circleMarker(position, { radius: 8, color: '#fff', weight: 3, fillColor: '#b00009', fillOpacity: 1 }).addTo(map);
-        map.setView(position, 16);
-      }, () => toast('Allow location to centre the map.'), { timeout: 8000 });
+        if (marker) { marker.setLatLng(position); ring.setLatLng(position).setRadius(coords.accuracy); }
+        else {
+          ring = L.circle(position, { radius: coords.accuracy, color: '#1C1617', weight: 1, opacity: .3, fillOpacity: .08 }).addTo(map);
+          marker = L.circleMarker(position, { radius: 8, color: '#fff', weight: 3, fillColor: '#1C1617', fillOpacity: 1 }).addTo(map);
+        }
+        if (first) { map.setView(position, 16); first = false; }
+      }, () => { toast('Allow location to see yourself on the map.'); if (watch !== null) navigator.geolocation.clearWatch(watch); watch = null; },
+      { enableHighAccuracy: true, maximumAge: 5000, timeout: 15000 });
     };
   } catch (error) {
     status.textContent = 'Street map temporarily unavailable.';
