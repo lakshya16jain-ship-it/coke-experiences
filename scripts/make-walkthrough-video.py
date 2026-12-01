@@ -3,7 +3,7 @@
 Run with the backend venv (needs Pillow, numpy, imageio, imageio-ffmpeg):
   backend/.venv/Scripts/python scripts/make-walkthrough-video.py
 Output: docs/walkthrough/coca-cola-experiences-walkthrough.mp4, vertical 1080x1920, 30 fps, H.264.
-The app fills most of the frame; a short caption sits above it. The last scene crossfades into the
+The app fills most of the frame; a short caption sits below it. The last scene crossfades into the
 first, so it loops seamlessly.
 """
 from pathlib import Path
@@ -20,7 +20,7 @@ W, H, FPS = 1080, 1920, 30
 SCENE, FADE = 2.0, 0.35  # seconds per scene, crossfade length
 RED, WHITE = (227, 6, 19), (255, 255, 255)
 PHONE_H = 1430  # the app takes most of the frame
-PHONE_TOP = 392
+PHONE_TOP = 96
 
 SCENES = [
     ("01-home", "Open the app", "No sign-up. You're straight in."),
@@ -45,7 +45,7 @@ def font(size: int, bold: bool = True) -> ImageFont.FreeTypeFont:
     return ImageFont.load_default()
 
 
-F_BRAND, F_TITLE, F_SUB = font(34), font(78), font(40, bold=False)
+F_TITLE, F_SUB = font(78), font(40, bold=False)
 
 
 def phone(name: str) -> Image.Image:
@@ -68,25 +68,21 @@ def phone(name: str) -> Image.Image:
 
 
 def background() -> Image.Image:
-    img = Image.new("RGB", (W, H), RED)
-    d = ImageDraw.Draw(img)
-    text = "Coca-Cola Experiences"
-    d.text(((W - d.textlength(text, font=F_BRAND)) / 2, 70), text, font=F_BRAND, fill=WHITE)
-    return img
+    return Image.new("RGB", (W, H), RED)
 
 
 def caption(index: int, title: str, sub: str) -> Image.Image:
     """Centred title, subtitle and progress dots on a transparent layer, so captions fade cleanly."""
     img = Image.new("RGBA", (W, H), (0, 0, 0, 0))
     d = ImageDraw.Draw(img)
-    d.text(((W - d.textlength(title, font=F_TITLE)) / 2, 140), title, font=F_TITLE, fill=WHITE)
-    d.text(((W - d.textlength(sub, font=F_SUB)) / 2, 248), sub, font=F_SUB, fill=WHITE)
+    d.text(((W - d.textlength(title, font=F_TITLE)) / 2, 1600), title, font=F_TITLE, fill=WHITE)
+    d.text(((W - d.textlength(sub, font=F_SUB)) / 2, 1708), sub, font=F_SUB, fill=WHITE)
     gap, n = 30, len(SCENES)
     x0 = (W - gap * (n - 1)) / 2
     for k in range(n):
         cx = x0 + k * gap
         r = 8 if k == index else 6
-        d.ellipse([cx - r, 340 - r, cx + r, 340 + r], fill=WHITE if k == index else (241, 130, 136))
+        d.ellipse([cx - r, 1810 - r, cx + r, 1810 + r], fill=WHITE if k == index else (241, 130, 136))
     return img
 
 
