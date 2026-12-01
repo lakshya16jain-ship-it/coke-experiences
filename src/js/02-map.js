@@ -3,7 +3,7 @@ const WW=2000,WH=2400,MPP=5; // metres per world px
 const AV={x:1010,y:1300};let tgt=null;
 const ROADS={ns:[[300,'McLaughlin Rd'],[700,'Main St'],[1000,'Kennedy Rd'],[1400,'Bramalea Rd'],[1800,'Dixie Rd']],ew:[[300,'Bovaird Dr'],[900,'Williams Pkwy'],[1400,'Queen St'],[2100,'Steeles Ave']]};
 const PINS=[
- {id:'exp',type:'exp',x:760,y:1470,get name(){return firstForWeek(CAP.fn?CAP.activeWeek:S.week)||'Weekly First'},where:'Brampton demo map',pts:100,get what(){return 'Capture this week’s activity. Suggested photo evidence: '+(evidenceForWeek(CAP.fn?CAP.activeWeek:S.week)||'an activity photo')+'.'}},
+ {id:'exp',type:'exp',x:760,y:1470,get name(){return firstForWeek(CAP.fn?CAP.activeWeek:S.week)||'Weekly First'},where:'Waterloo demo map',pts:100,get what(){return 'Capture this week’s activity. Suggested photo evidence: '+(evidenceForWeek(CAP.fn?CAP.activeWeek:S.week)||'an activity photo')+'.'}},
  {id:'s1',type:'spot',x:1090,y:1240,name:'Desi grocer',where:'Kennedy Rd at Queen St',pts:20,what:'Coke Spot partner. Buy a Coca-Cola here and show your code at the till for bonus points.'},
  {id:'s2',type:'spot',x:1560,y:1640,name:'Food court',where:'Bramalea City Centre',pts:20,what:'Coke Spot partner. Butter chicken poutine combo comes with a Coke Zero Sugar.'},
  {id:'s3',type:'spot',x:520,y:1150,name:'Corner store',where:'McLaughlin Rd area',pts:20,what:'Coke Spot partner. Buy a Coca-Cola here and show your code at the till for bonus points.'},

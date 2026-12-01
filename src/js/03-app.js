@@ -30,7 +30,7 @@ async function sampleReceipt(){
  x.fillStyle='#ECE8E1';x.fillRect(0,0,620,980);x.save();x.translate(310,490);x.rotate(-.012);x.translate(-280,-460);
  x.fillStyle='#FFFEF9';x.fillRect(0,0,560,920);x.fillStyle='#1E1E1E';
  const d=new Date(),ds=`${d.getFullYear()}-${String(d.getMonth()+1).padStart(2,'0')}-${String(d.getDate()).padStart(2,'0')}`;
- const L=[['c','SPICE BAZAAR GROCERS',30,'bold'],['c','24 QUEEN ST E, BRAMPTON ON',20],['c','TEL 905-555-0172',20],['',''],
+ const L=[['c','SPICE BAZAAR GROCERS',30,'bold'],['c','24 KING ST N, WATERLOO ON',20],['c','TEL 519-555-0172',20],['',''],
   ['r','BASMATI RICE 4KG','12.99'],['r','COCA-COLA ZERO 500ML','2.79'],['r','PARLE-G BISCUITS 2 @ 1.79','3.58'],['r','PANEER 400G','5.49'],['',''],
   ['r','SUBTOTAL','24.85'],['r','HST 13%','0.36'],['r','TOTAL','25.21',30,'bold'],['',''],['r','DEBIT','25.21'],['',''],['c',`${ds}  18:42`,22],['c','TRANS 0042  REG 2',20],['c','THANK YOU!',22]];
  let y=70;for(const l of L){const c=l[0]==='c',sz=(c?l[2]:l[3])||22,wt=(c?l[3]:l[4])||'';x.font=`${wt} ${sz}px "Courier New", monospace`;
@@ -1058,7 +1058,7 @@ async function postToFeed(f,caption){
  const b=$('#post');if(!CAP.db||!CAP.me){toast('Sign in on claude.ai to post to the shared Feed');return}
  b.disabled=true;b.textContent='Posting…';
  let img=null;if(CAP.assets&&f.photo){try{const a=await CAP.assets.upload(await shrink(f.photo,1080,.82));img=a.id}catch(e){}}
- try{await CAP.db.collection(S.houseOnly&&S.house?'houses/'+S.house+'/posts':'posts').add({uid:CAP.me,aud:S.houseOnly&&S.house?'house':'all',sq:S.houseOnly&&S.house?S.house:'',week:S.week,title:f.p.name,caption:String(caption).slice(0,160),img,city:'Brampton',ts:Date.now()});
+ try{await CAP.db.collection(S.houseOnly&&S.house?'houses/'+S.house+'/posts':'posts').add({uid:CAP.me,aud:S.houseOnly&&S.house?'house':'all',sq:S.houseOnly&&S.house?S.house:'',week:S.week,title:f.p.name,caption:String(caption).slice(0,160),img,city:'Waterloo',ts:Date.now()});
   b.textContent='Posted';toast(img?'Posted to the Feed':'Posted (photo couldn’t upload from this view)');setTimeout(()=>{$('#flowX').click();tab('feed')},700)}
  catch(e){b.disabled=false;b.textContent='Post to Feed';toast(e&&e.code==='invalid_argument'?'You need Contributor access to post':'Couldn’t post. Try again')}}
 async function storyCard(f,caption){
@@ -1121,7 +1121,7 @@ function comments(pid){const list=()=>FEED.comments.filter(c=>c.pid===pid);
  sheet(`<span class="tag">Comments</span><h3 id="shT">Say something nice</h3><div id="cl"></div><form class="inrow" id="cf"><input id="ci" maxlength="200" placeholder="Welcome to Canada!" aria-label="Comment"><button class="btn sm" type="submit">Send</button></form>`);draw();
  $('#cf').onsubmit=async e=>{e.preventDefault();const t=$('#ci').value.trim();if(!t)return;if(!CAP.db||!CAP.me)return toast('Sign in to comment');
   try{await CAP.db.collection('comments').add({pid,uid:CAP.me,text:t.slice(0,200),ts:Date.now()});$('#ci').value='';setTimeout(draw,300)}catch(err){toast('You need Contributor access to comment')}}}
-let syncT=null,lastSync='';function syncPlayer(){subHousePosts();if(!CAP.db||!CAP.me)return;clearTimeout(syncT);syncT=setTimeout(()=>{const ref=CAP.db.doc('players/'+CAP.me);const key=S.board?S.pts+'/'+S.done+'/'+(S.weekDone?S.week:0)+'/'+S.streak:'off';if(key===lastSync)return;lastSync=key;(S.board?ref.set({uid:CAP.me,pts:S.pts,done:S.done,wk:S.weekDone?S.week:0,streak:S.streak,city:'Brampton',ts:Date.now()}):ref.delete()).catch(()=>{})},800)}
+let syncT=null,lastSync='';function syncPlayer(){subHousePosts();if(!CAP.db||!CAP.me)return;clearTimeout(syncT);syncT=setTimeout(()=>{const ref=CAP.db.doc('players/'+CAP.me);const key=S.board?S.pts+'/'+S.done+'/'+(S.weekDone?S.week:0)+'/'+S.streak:'off';if(key===lastSync)return;lastSync=key;(S.board?ref.set({uid:CAP.me,pts:S.pts,done:S.done,wk:S.weekDone?S.week:0,streak:S.streak,city:'Waterloo',ts:Date.now()}):ref.delete()).catch(()=>{})},800)}
 
 // ---------- pages ----------
 function renderPages(){
@@ -1241,7 +1241,7 @@ function redeem(name){
 
 async function exportData(){
  const mine=CAP.me?{posts:FEED.posts.filter(p=>p.uid===CAP.me),comments:FEED.comments.filter(c=>c.uid===CAP.me),cheers:FEED.cheers.filter(c=>c.uid===CAP.me)}:{};
- const data=JSON.stringify({exported:new Date().toISOString(),profile:{city:'Brampton'},points:S.pts,firsts_done:S.done,streak:S.streak,draw_entries:S.entries,settings:{hot_spots:S.share,ai_photo_checks:S.aiOk,leaderboard:S.board,approximate_location:S.coarse,family_view:S.family},receipt_fingerprints:S.receipts,house:S.house||null,friends:S.friends||[],event_rsvps:S.rsvp||[],event_checkins:S.doorIn||[],memories:sortedMemories().map(item=>({week:item.week,title:item.title,saved:item.takenAt?new Date(item.takenAt).toISOString():null})),social_privacy:{posts_house_only:S.houseOnly,points_to_house:S.sqPts,allow_nudges:S.nudgeOk,rsvps_to_house:S.rsvpVis,count_in_live_attendance:S.liveVis},...mine},null,2);
+ const data=JSON.stringify({exported:new Date().toISOString(),profile:{city:'Waterloo'},points:S.pts,firsts_done:S.done,streak:S.streak,draw_entries:S.entries,settings:{hot_spots:S.share,ai_photo_checks:S.aiOk,leaderboard:S.board,approximate_location:S.coarse,family_view:S.family},receipt_fingerprints:S.receipts,house:S.house||null,friends:S.friends||[],event_rsvps:S.rsvp||[],event_checkins:S.doorIn||[],memories:sortedMemories().map(item=>({week:item.week,title:item.title,saved:item.takenAt?new Date(item.takenAt).toISOString():null})),social_privacy:{posts_house_only:S.houseOnly,points_to_house:S.sqPts,allow_nudges:S.nudgeOk,rsvps_to_house:S.rsvpVis,count_in_live_attendance:S.liveVis},...mine},null,2);
  const blob=new Blob([data],{type:'application/json'});
  if(CAP.dl){try{await CAP.dl.save({filename:'my-coca-cola-experiences-data.json',data:blob});toast('Your data was saved');return}catch(e){}}
  sheet(`<span class="tag">Your data</span><h3 id="shT">Everything we hold about you</h3><pre style="max-height:300px;overflow:auto;background:var(--mist);border-radius:12px;padding:12px;font-size:12px">${esc(data)}</pre><button class="btn" id="cp">Copy</button>`);
@@ -1394,13 +1394,13 @@ function startHouseDemo(){
  const wk=demoCampaignWeek();
  Object.assign(CAP,{fn:()=>async()=>{const e=new Error('Demo mode: nothing is saved. Sign in to the real app to do this.');e.code='functions/demo';throw e},user:{verified:()=>true,provider:'demo',isAnon:()=>false},me:'demo-you',activeWeek:wk,stamps:new Set([...Array(wk).keys()].map(i=>i+1).filter(n=>n%3!==2)),personal:0,streak:3});
  Object.assign(NAMES,{'demo-you':'Aarav','demo-priya':'Priya','demo-rohan':'Rohan','demo-ananya':'Ananya','demo-kabir':'Kabir'});
- Object.assign(CAP,{profile:{firstName:'Aarav',arrivalMonth:'2026-08',campus:'sheridan-davis',city:'Brampton'},profileLoaded:true});
+ Object.assign(CAP,{profile:{firstName:'Aarav',arrivalMonth:'2026-08',campus:'sheridan-davis',city:'Waterloo'},profileLoaded:true});
  const house=[['demo-you',420],['demo-priya',510],['demo-rohan',180],['demo-ananya',250],['demo-kabir',0]];
- SOC.houses=[{id:'ELM42K',code:'ELM42K',name:'Elm St house',captain:'demo-priya',campus:'sheridan-davis',city:'Brampton',members:5,earned:1360},
+ SOC.houses=[{id:'ELM42K',code:'ELM42K',name:'Elm St house',captain:'demo-priya',campus:'sheridan-davis',city:'Waterloo',members:5,earned:1360},
   {id:'DUN7QX',name:'Dundas co-op',campus:'humber-north',city:'Toronto',members:6,earned:1820},
-  {id:'KNG3PL',name:'King St basement crew',campus:'sheridan-davis',city:'Brampton',members:4,earned:940},
+  {id:'KNG3PL',name:'King St basement crew',campus:'sheridan-davis',city:'Waterloo',members:4,earned:940},
   {id:'QNS8RT',name:'Queen St six',campus:'tmu',city:'Toronto',members:6,earned:610},
-  {id:'MNR4TV',name:'Main St flat',campus:'algoma-brampton',city:'Brampton',members:3,earned:1105}];
+  {id:'MNR4TV',name:'Main St flat',campus:'uw',city:'Waterloo',members:3,earned:1105}];
  SOC.leaders=[{id:'demo-priya',firstName:'Priya',campus:'sheridan-davis',points:510},{id:'demo-you',firstName:'Aarav',campus:'sheridan-davis',points:420},{id:'demo-ananya',firstName:'Ananya',campus:'sheridan-davis',points:250},{id:'demo-rohan',firstName:'Rohan',campus:'sheridan-davis',points:180},{id:'demo-meera',firstName:'Meera',campus:'humber-north',points:640},{id:'demo-arjun',firstName:'Arjun',campus:'tmu',points:390}];
  SOC.members=house.map(([uid])=>({id:'ELM42K__'+uid,code:'ELM42K',uid,nudge:true}));SOC.membersLoaded=true;SOC.ok=true;
  FEED.players=[{uid:'demo-priya',wk,pts:510,done:wk-1},{uid:'demo-rohan',wk:wk-1,pts:180,done:wk-3},{uid:'demo-ananya',wk,pts:250,done:wk-2},{uid:'demo-kabir',wk:0,pts:0,done:2}];
@@ -1704,7 +1704,7 @@ async function startStreetMap() {
   const host = $('#realMap'), status = host.querySelector('.map-status');
   try {
     if (!window.L) await loadScript('https://cdn.jsdelivr.net/npm/leaflet@1.9.4/dist/leaflet.js');
-    const map = L.map(host, { zoomControl: false, scrollWheelZoom: false }).setView([43.7315, -79.7624], 13);
+    const map = L.map(host, { zoomControl: false, scrollWheelZoom: false }).setView([43.4643, -80.5204], 13);
     CAP.map = map;
     const layer = L.tileLayer(window.CCE_MAP_TILES || 'https://tile.openstreetmap.org/{z}/{x}/{y}.png', {
       maxZoom: 19,
