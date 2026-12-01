@@ -23,7 +23,7 @@ app = modal.App("house-to-home-verify")
 
 
 # One container: uploads are kept on local disk between the upload, finalize and status calls.
-@app.function(image=image, secrets=[modal.Secret.from_name("house-to-home")], cpu=2.0, memory=4096,
+@app.function(image=image, secrets=[modal.Secret.from_name("house-to-home")], cpu=4.0, memory=4096,
               max_containers=1, scaledown_window=600, timeout=600)
 @modal.concurrent(max_inputs=16)
 @modal.asgi_app()

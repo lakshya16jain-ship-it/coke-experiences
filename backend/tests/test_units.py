@@ -8,7 +8,7 @@ from PIL import Image
 
 import config
 from engines import fraudnn, integrity
-from engines.drinknn import geometry, interaction_states
+from engines.drinknn import fill_gaps, geometry, interaction_states
 import policy
 
 SEED = config.ROOT / "public" / "seed"
@@ -174,3 +174,16 @@ def test_149_clean_negatives_bound_false_acceptance_below_two_percent():
     from training.evaluate import exact_upper_bound
 
     assert exact_upper_bound(0, 149) < 0.02 < exact_upper_bound(0, 148)
+
+
+# ---------- DrinkNN keyframe gap filling ----------
+def test_fill_gaps_interpolates_short_runs_between_keyframes():
+    containers = [[[0, 0, 10, 10]], [], [], [], [[40, 0, 50, 10]]]
+    assert fill_gaps(containers, max_gap=4) == 3
+    assert containers[2] == [[20.0, 0.0, 30.0, 10.0]]
+
+
+def test_fill_gaps_leaves_long_runs_empty():
+    containers = [[[0, 0, 10, 10]]] + [[] for _ in range(9)] + [[[40, 0, 50, 10]]]
+    assert fill_gaps(containers, max_gap=4) == 0
+    assert all(c == [] for c in containers[1:10])

@@ -18,7 +18,7 @@ from PIL import Image
 
 from engines import models, vlm
 
-VERSION = "drinknn-0.1-geometry"
+VERSION = "drinknn-0.2-geometry"
 WEIGHTS = Path(__file__).resolve().parent.parent / "weights" / "drinknn_temporal.pt"
 
 
@@ -63,6 +63,29 @@ class Tracker:
             used.add(best["id"])
             assigned.append((best["id"], box))
         return assigned
+
+
+def fill_gaps(containers: list[list[list[float]]], max_gap: int) -> int:
+    """Linearly interpolates the drink box across short runs of frames with no detection (in place).
+
+    The detector only runs on keyframes when it falls back to Grounding DINO, so without this most frames
+    have no drink position and the approach/contact/withdrawal phases are never observed. Each empty run of
+    at most `max_gap` frames between two detected frames gets the box that moves smoothly from the closest
+    pair of boxes on either side. Returns how many frames were filled.
+    """
+    seen = [i for i, c in enumerate(containers) if c]
+    filled = 0
+    for a, b in zip(seen, seen[1:]):
+        gap = b - a - 1
+        if gap <= 0 or gap > max_gap:
+            continue
+        start, end = min(((p, q) for p in containers[a] for q in containers[b]),
+                         key=lambda pq: np.linalg.norm(_center(pq[0]) - _center(pq[1])))
+        for k in range(1, gap + 1):
+            w = k / (gap + 1)
+            containers[a + k] = [[round((1 - w) * s + w * e, 1) for s, e in zip(start, end)]]
+            filled += 1
+    return filled
 
 
 def geometry(center, mouth, face_width, visible) -> list[float]:
@@ -153,10 +176,13 @@ def analyze(frames: list[np.ndarray], times: list[float], cfg: dict, catalog: di
     source = "coco_detector"
     if sum(1 for c in containers if c) < 0.25 * len(frames):  # cans are not a COCO class
         source = "grounding_keyframes"
-        step = max(1, round(cfg["fps"]))  # one keyframe per second bounds the slow grounding stage
-        for i in range(0, len(frames), step)[:12]:
+        step = max(1, round(cfg["fps"] / cfg.get("keyframes_per_second", 2)))  # keyframes bound the slow grounding stage
+        for i in range(0, len(frames), step)[: cfg.get("max_keyframes", 16)]:
             if not containers[i]:
                 containers[i] = [g["box"] for g in models.ground(pil[i], ["soda can", "drink bottle", "cup"], 0.3)][:3]
+    filled = fill_gaps(containers, max_gap=max(2, round(cfg["fps"])))
+    if filled:
+        source += "+interpolated"
 
     tracker, mesh, hands = Tracker(max_missing=max(4, round(cfg["fps"]))), models.new_face_mesh(), models.new_hands()
     per_frame = []

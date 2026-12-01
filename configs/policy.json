@@ -20,7 +20,7 @@
   "firstnn": { "grounding_threshold": 0.35, "verify_crop_probability": 0.5, "detector_threshold": 0.55, "sample_frames": 8 },
   "drinknn": {
     "fps": 8, "max_frames": 96, "contact_distance": 0.15, "approach_distance": 0.8,
-    "min_contact_frames": 2, "container_classes": ["bottle", "cup", "wine glass"]
+    "min_contact_frames": 2, "keyframes_per_second": 2, "max_keyframes": 16, "container_classes": ["bottle", "cup", "wine glass"]
   },
   "integrity": { "near_duplicate_hamming": 8 },
   "risk": { "step_up": 30, "review": 60 },
