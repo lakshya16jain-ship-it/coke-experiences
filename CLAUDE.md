@@ -18,7 +18,6 @@ BU111 Live Case #6. A native app (Capacitor, iOS + Android, same web code) for f
 - **App:** plain HTML/CSS/JS in `src/`, assembled into `public/index.html` by `node scripts/build.mjs`. `src/js/00-motion.js` (Motion animations), `01-core.js` (state, Firsts calendar, points table), `02-map.js`, `03-app.js` (everything else). Styles: legacy `src/styles.css` + brand layer `src/brand.css`.
 - **Server:** Vercel serverless, one route `api/[fn].js` (POST `/api/<name>` with a Firebase ID token), handlers in `server/*.mjs`. Firebase stays on the free Spark plan (Auth + Firestore only); no Cloud Functions.
 - **Native:** Capacitor (`capacitor.config.json`). Android APK builds in GitHub Actions on request or on a `v*` tag (`.github/workflows/android-apk.yml`).
-- **Config:** `config/campuses.json` (GTA campuses and their cities; inlined into the app at build, read by the server).
 - **Verification models backend (`backend/`, Python):** FastAPI + PyTorch, per the AI implementation plan (`House_to_Home_AI_Implementation_Plan.pdf`). Engines in `backend/engines/`: FirstNN (COCO detector + Grounding DINO + MediaPipe faces + optional Gemini VLM), DrinkNN (detector/Grounding fallback, IoU tracker, MediaPipe lips, approach→contact→withdrawal, CLIP brand check with abstain), integrity (SHA-256, DCT pHash, recapture signal), FraudNN (rule weights 35/35/15/25; <30 routine, 30–59 step-up, ≥60 review). `policy.py` decides; `storage.py` award is an idempotent append-only ledger. Configs in `configs/` (challenges.json, sku_catalog.json, policy.json). The app uses it when `window.CCE_VERIFY_API` is set. No accuracy claims until `training/evaluate.py` runs on a locked, household-disjoint test set; `confidence` stays null until a head is trained.
   - Setup: `py -3.12 -m venv backend/.venv`, `backend/.venv/Scripts/pip install -r backend/requirements.txt`.
   - Tests: `cd backend && .venv/Scripts/python -m pytest` (fast) and `-m slow` (real models on `~/Downloads/DrinkNN_*.mp4` and `public/seed/`).
@@ -28,11 +27,11 @@ BU111 Live Case #6. A native app (Capacitor, iOS + Android, same web code) for f
 
 | Collection | Written by | Notes |
 | --- | --- | --- |
-| `profiles/{uid}` | API `saveProfile` | firstName, arrivalMonth (YYYY-MM), campus, city. Nothing else. |
-| `houses/{code}` | API | name, captain, campus, city, members, earned. Public, for House vs House boards. |
+| `profiles/{uid}` | API `saveProfile` | firstName, arrivalMonth (YYYY-MM). Nothing else (no campus, user 2026-12-01). |
+| `houses/{code}` | API | name, captain, members, earned (older houses may still carry campus/city). Public, for the national House vs House board. |
 | `houseMembers/{code}__{uid}` | API | One house per user. Members may edit only their own nudge/hidePts. |
 | `housePools/{code}` | API | Shared house points (members only). |
-| `leaders/{uid}` | API | Personal ranks: firstName, campus, city, house, points. |
+| `leaders/{uid}` | API | Personal ranks: firstName, house, points. |
 | `openingAccounts/{uid}` | API | Personal point fields, stamps, attempts. |
 
 Houses hold 2–8 roommates; the House Captain creates the house and shares a 6-character code or link. Solo play stays allowed (deck A14).

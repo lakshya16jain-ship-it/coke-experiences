@@ -571,7 +571,6 @@ nav button[aria-current=page]{background:var(--red);color:#fff}
     <input type="file" id="file" accept="image/*" hidden>
 </div>
 <script>
-const CAMPUSES=[{"id":"sheridan-davis","name":"Sheridan College, Davis (Brampton)","city":"Brampton"},{"id":"algoma-brampton","name":"Algoma University, Brampton","city":"Brampton"},{"id":"tmu-brampton","name":"Toronto Metropolitan University, Brampton","city":"Brampton"},{"id":"sheridan-hmc","name":"Sheridan College, Hazel McCallion (Mississauga)","city":"Mississauga"},{"id":"uoft-mississauga","name":"University of Toronto Mississauga","city":"Mississauga"},{"id":"humber-north","name":"Humber Polytechnic, North","city":"Toronto"},{"id":"humber-lakeshore","name":"Humber Polytechnic, Lakeshore","city":"Toronto"},{"id":"seneca-newnham","name":"Seneca Polytechnic, Newnham","city":"Toronto"},{"id":"centennial-progress","name":"Centennial College, Progress","city":"Toronto"},{"id":"george-brown","name":"George Brown Polytechnic","city":"Toronto"},{"id":"tmu","name":"Toronto Metropolitan University","city":"Toronto"},{"id":"york","name":"York University","city":"Toronto"},{"id":"uoft-st-george","name":"University of Toronto, St. George","city":"Toronto"},{"id":"uoft-scarborough","name":"University of Toronto Scarborough","city":"Toronto"},{"id":"sheridan-trafalgar","name":"Sheridan College, Trafalgar (Oakville)","city":"Oakville"},{"id":"other","name":"Other or not a student","city":"Other"}];
 // Motion layer, built on Motion (motion.dev, the vanilla-JS sibling of Framer Motion).
 // Every effect is skipped when Motion fails to load or the user prefers reduced motion.
 const FX = (() => {
@@ -2180,9 +2179,7 @@ async function houseCall(name,data,busy){
 // Onboarding: the house is the point of the app, so anyone without one is asked straight after sign-in.
 let houseAsked=false;
 function maybeAskForHouse(){if(houseAsked||!CAP.me||!SOC.membersLoaded||!CAP.profileLoaded)return;if(!CAP.profile){houseAsked=true;showProfileGate();return}if(S.house)return;houseAsked=true;showHouseGate()}
-// Profile: first name, self-declared arrival month and campus. Nothing else is asked.
-const CAMPUS_LIST=(typeof CAMPUSES!=='undefined'?CAMPUSES:[]);
-const campusName=id=>CAMPUS_LIST.find(c=>c.id===id)?.name||'';
+// Profile: first name and self-declared arrival month. Nothing else is asked.
 async function loadProfile(){
  if(!CAP.db||!CAP.me)return;
  try{const d=await CAP.db.doc('profiles/'+CAP.me).get();CAP.profile=d.exists&&d.get('firstName')?d.data():null;if(CAP.profile)NAMES[CAP.me]=CAP.profile.firstName}catch(e){CAP.profile=null}
@@ -2192,16 +2189,15 @@ function showProfileGate(){
  const gate=$('#onb');setAccountGate(true);
  const now=new Date(),max=now.getFullYear()+'-'+String(now.getMonth()+1).padStart(2,'0'),p=CAP.profile||{};
  gate.innerHTML=`<section class="account-panel"><strong class="account-brand">Coca-Cola Experiences</strong><h1>Tell us about you</h1>
-  <p>Just three things. Your first name shows to your roommates and on the boards. We never ask for immigration documents.</p>
+  <p>Just two things. Your first name shows to your roommates and on the boards. We never ask for immigration documents.</p>
   <form id="profileForm">
    <label for="pfName">First name</label><input id="pfName" required maxlength="24" autocomplete="given-name" value="${esc(p.firstName||'')}">
    <label for="pfArrival">When did you arrive in Canada?</label><input id="pfArrival" type="month" required max="${max}" min="2020-01" value="${esc(p.arrivalMonth||'')}">
-   <label for="pfCampus">Campus</label><select id="pfCampus" required><option value="">Choose your campus</option>${CAMPUS_LIST.map(c=>`<option value="${esc(c.id)}" ${p.campus===c.id?'selected':''}>${esc(c.name)}</option>`).join('')}</select>
    <button class="btn" type="submit">Continue</button><p role="status" id="pfStatus"></p>
   </form></section>`;
  FX.stagger(gate.querySelector('.account-panel').children,{y:24,gap:.07,delay:.05});
  $('#profileForm').onsubmit=async e=>{e.preventDefault();const b=e.submitter;b.disabled=true;$('#pfStatus').textContent='Saving…';
-  try{const{data}=await CAP.fn('saveProfile')({firstName:$('#pfName').value,arrivalMonth:$('#pfArrival').value,campus:$('#pfCampus').value});
+  try{const{data}=await CAP.fn('saveProfile')({firstName:$('#pfName').value,arrivalMonth:$('#pfArrival').value});
    CAP.profile=data;NAMES[CAP.me]=data.firstName;houseAsked=false;
    if(S.house){setAccountGate(false);renderPages();renderFeed()}else{houseAsked=true;showHouseGate()}}
   catch(err){$('#pfStatus').textContent=err.message;b.disabled=false}}}
@@ -2256,20 +2252,19 @@ function renderHouseCard(){
   <span class="hc-line">${status}</span>`;
  card.onclick=()=>{if(ms.length<2)return inviteHousemates();FEED.mode='house';tab('feed');renderFeed()}}
 
-// Ranks: House vs House on campus, city and national boards (server-kept totals), next to personal ranks.
-const RANK_SCOPES=[['campus','Campus'],['city','City'],['national','Canada'],['me','Personal']];
+// Ranks: House vs House across Canada (server-kept totals), next to personal ranks.
+const RANK_SCOPES=[['national','Canada'],['me','Personal']];
 function houseRanksHTML(){
- const scope=FEED.rankScope||'campus',pr=CAP.profile||{};
+ const scope=FEED.rankScope==='me'?'me':'national';
  const seg=`<div class="seg rank-seg" role="group" aria-label="Board">${RANK_SCOPES.map(([k,l])=>`<button data-scope="${k}" aria-pressed="${scope===k}">${l}</button>`).join('')}</div>`;
  const count=c=>(SOC.houses.find(h=>h.id===c)?.members)||SOC.members.filter(m=>m.code===c).length||(c===S.house?1:0);
  if(scope==='me'){
   const rows=(SOC.leaders||[]).filter(r=>(r.points??0)>0).sort((a,b)=>(b.points??0)-(a.points??0));
   const mine=rows.findIndex(r=>r.id===CAP.me);
-  return`${seg}<div class="card lb"><b>Top players</b>${rows.length?rows.slice(0,25).map((r,i)=>`<div class="rw ${r.id===CAP.me?'me':''}"><span class="n">${i+1}</span><span class="av" style="width:32px;height:32px;font-size:13px">${esc(initials(r.firstName||'?'))}</span><div><b>${esc(r.id===CAP.me?'You':r.firstName||'Player')}</b><small>${esc(campusName(r.campus)||'')}</small></div><span class="cost">${esc(fmt(r.points??0))}</span></div>`).join(''):'<div class="empty">No one has earned points yet. Your first First puts you on the board.</div>'}${mine>24?`<div class="rw me"><span class="n">${mine+1}</span><div><b>You</b></div><span class="cost">${fmt(rows[mine].points)}</span></div>`:''}</div>`}
- const label=scope==='campus'?(campusName(pr.campus)||'your campus'):scope==='city'?(pr.city||'your city'):'Canada';
- const houses=SOC.houses.filter(h=>scope==='national'||(scope==='campus'?h.campus===pr.campus:h.city===pr.city)).filter(h=>(h.earned??0)>0||h.id===S.house).sort((a,b)=>(b.earned??0)-(a.earned??0));
- const needCampus=scope!=='national'&&!(scope==='campus'?pr.campus:pr.city);
- return`${seg}<div class="card lb"><b>Top houses: ${esc(label)}</b>${needCampus?'<div class="empty">Add your campus in your profile to see this board.</div>':houses.length?houses.slice(0,25).map((h,i)=>`<div class="rw ${h.id===S.house?'me':''}"><span class="n">${i+1}</span><span class="av" style="width:32px;height:32px;font-size:13px">${esc(initials(h.name||'House'))}</span><div><b>${esc(h.name||'House')}</b><small>${count(h.id)?count(h.id)+' '+(count(h.id)===1?'roommate':'roommates'):''}${scope==='national'&&h.city?' · '+esc(h.city):''}</small></div><span class="cost">${esc(fmt(h.earned??0))}</span></div>`).join(''):'<div class="empty">No houses on this board yet. Earn points as a house to get on it.</div>'}</div>
+  return`${seg}<div class="card lb"><b>Top players</b>${rows.length?rows.slice(0,25).map((r,i)=>`<div class="rw ${r.id===CAP.me?'me':''}"><span class="n">${i+1}</span><span class="av" style="width:32px;height:32px;font-size:13px">${esc(initials(r.firstName||'?'))}</span><div><b>${esc(r.id===CAP.me?'You':r.firstName||'Player')}</b></div><span class="cost">${esc(fmt(r.points??0))}</span></div>`).join(''):'<div class="empty">No one has earned points yet. Your first First puts you on the board.</div>'}${mine>24?`<div class="rw me"><span class="n">${mine+1}</span><div><b>You</b></div><span class="cost">${fmt(rows[mine].points)}</span></div>`:''}</div>`}
+ const label='Canada';
+ const houses=SOC.houses.filter(h=>(h.earned??0)>0||h.id===S.house).sort((a,b)=>(b.earned??0)-(a.earned??0));
+ return`${seg}<div class="card lb"><b>Top houses: ${esc(label)}</b>${houses.length?houses.slice(0,25).map((h,i)=>`<div class="rw ${h.id===S.house?'me':''}"><span class="n">${i+1}</span><span class="av" style="width:32px;height:32px;font-size:13px">${esc(initials(h.name||'House'))}</span><div><b>${esc(h.name||'House')}</b><small>${count(h.id)?count(h.id)+' '+(count(h.id)===1?'roommate':'roommates'):''}</small></div><span class="cost">${esc(fmt(h.earned??0))}</span></div>`).join(''):'<div class="empty">No houses on this board yet. Earn points as a house to get on it.</div>'}</div>
  <div class="card"><b>Bring your whole house</b><p style="margin:4px 0 10px;color:var(--mute)">Every roommate who joins adds to the same pot and climbs the board with you.</p><button class="btn ghost" id="inv">Invite roommates</button></div>`}
 
 // ?demo=house: a sample house for screenshots and presenting, with no sign-in or backend.

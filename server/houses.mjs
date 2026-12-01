@@ -1,12 +1,11 @@
 // Houses: roommates who live together play as one house. The server owns membership, profiles,
 // the shared pool and the leaderboards, so nobody can edit points or slip into a house without its code.
-//   houses/{code}               name, captain, campus, city, members, earned, ts   (public: House vs House boards)
+//   houses/{code}               name, captain, members, earned, ts                 (public: House vs House board)
 //   houseMembers/{code}__{uid}  code, uid, ts, nudge, hidePts                     (one per user)
 //   housePools/{code}           earned, spent, prizeEntries, contributions.{uid}   (members only)
-//   profiles/{uid}              firstName, arrivalMonth, campus, city               (public: names on boards)
-//   leaders/{uid}               firstName, campus, city, house, points              (public: personal ranks)
+//   profiles/{uid}              firstName, arrivalMonth                             (public: names on boards)
+//   leaders/{uid}               firstName, house, points                            (public: personal ranks)
 import { randomInt } from 'node:crypto';
-import { readFileSync } from 'node:fs';
 import { FieldValue } from 'firebase-admin/firestore';
 import { HttpError, db, requireUid, requireVerified } from './core.mjs';
 
@@ -17,8 +16,6 @@ const codePattern = /^[A-Z0-9]{6}$/;
 const monthPattern = /^20\d\d-(0[1-9]|1[0-2])$/;
 const EARNED = ['verifiedPoints', 'eventPoints', 'firstPoints'];
 const memberId = (code, uid) => code + '__' + uid;
-const CAMPUSES = JSON.parse(readFileSync(new URL('../config/campuses.json', import.meta.url), 'utf8')).campuses;
-export const campusById = id => CAMPUSES.find(campus => campus.id === id) ?? null;
 const requireMember = auth => requireVerified(auth, 'Sign in first.');
 
 // Points an account holds outside any house pool.
@@ -97,41 +94,39 @@ async function join(store, code, uid, privacy) {
 
 async function requireProfile(store, uid) {
   const profile = await store.doc(`profiles/${uid}`).get();
-  if (!profile.exists || !profile.get('firstName')) throw new HttpError('failed-precondition', 'Add your first name and campus first.');
+  if (!profile.exists || !profile.get('firstName')) throw new HttpError('failed-precondition', 'Add your first name first.');
   return profile;
 }
 
-// Profile: first name, self-declared arrival month and campus. Nothing else is collected.
+// Profile: first name and self-declared arrival month. Nothing else is collected.
 export async function saveProfile({ auth, data }) {
   const uid = requireUid(auth);
   const firstName = String(data?.firstName ?? '').normalize('NFKC').replace(/[^\p{L}\p{M}' -]/gu, '').trim().slice(0, 24);
   const arrivalMonth = String(data?.arrivalMonth ?? '');
-  const campus = campusById(String(data?.campus ?? ''));
   if (!firstName) throw new HttpError('invalid-argument', 'Enter your first name.');
   if (!monthPattern.test(arrivalMonth)) throw new HttpError('invalid-argument', 'Choose the month you arrived in Canada.');
-  if (!campus) throw new HttpError('invalid-argument', 'Choose your campus.');
   const store = db();
   const batch = store.batch();
-  batch.set(store.doc(`profiles/${uid}`), { firstName, arrivalMonth, campus: campus.id, city: campus.city, updatedAt: Date.now() }, { merge: true });
-  batch.set(store.doc(`leaders/${uid}`), { firstName, campus: campus.id, city: campus.city }, { merge: true });
+  batch.set(store.doc(`profiles/${uid}`), { firstName, arrivalMonth, updatedAt: Date.now() }, { merge: true });
+  batch.set(store.doc(`leaders/${uid}`), { firstName }, { merge: true });
   await batch.commit();
-  return { firstName, arrivalMonth, campus: campus.id, city: campus.city };
+  return { firstName, arrivalMonth };
 }
 
-// The House Captain creates the house and gets the invite code; the house takes the captain's campus and city.
+// The House Captain creates the house and gets the invite code.
 export async function createHouse({ auth, data }) {
   const uid = requireMember(auth);
   const name = String(data?.name ?? '').trim().slice(0, 32);
   if (!name) throw new HttpError('invalid-argument', 'Give your house a name.');
   const store = db();
-  const profile = await requireProfile(store, uid);
+  await requireProfile(store, uid);
   if (await houseOf(store, uid)) throw new HttpError('failed-precondition', 'You are already in a house. Leave it first to start a new one.');
   let code;
   for (let i = 0; i < 8 && !code; i++) {
     const candidate = Array.from({ length: 6 }, () => ALPHABET[randomInt(ALPHABET.length)]).join('');
     try {
       await store.doc(`houses/${candidate}`).create({
-        code: candidate, name, captain: uid, campus: profile.get('campus'), city: profile.get('city'), members: 0, earned: 0, ts: Date.now()
+        code: candidate, name, captain: uid, members: 0, earned: 0, ts: Date.now()
       });
       code = candidate;
     } catch (error) {

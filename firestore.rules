@@ -37,7 +37,7 @@ service cloud.firestore {
       allow read: if signedIn() && me() == uid;
     }
 
-    // Profiles (first name, arrival month, campus) and personal ranks are written only by the API.
+    // Profiles (first name, arrival month) and personal ranks are written only by the API.
     match /profiles/{uid} {
       allow read: if signedIn();
     }
