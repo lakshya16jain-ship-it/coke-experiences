@@ -22,6 +22,7 @@ BU111 Live Case #6. A native app (Capacitor, iOS + Android, same web code) for f
   - Setup: `py -3.12 -m venv backend/.venv`, `backend/.venv/Scripts/pip install -r backend/requirements.txt`.
   - Tests: `cd backend && .venv/Scripts/python -m pytest` (fast) and `-m slow` (real models on `~/Downloads/DrinkNN_*.mp4` and `public/seed/`).
   - Run: `cd backend && REPOSITORY=memory .venv/Scripts/uvicorn api:app --port 8000`.
+  - Hosted on Modal (user, 2026-12-01; Hugging Face Docker Spaces need PRO, no Gemini key available): `backend/.venv/Scripts/modal deploy deploy/modal_app.py` → https://lakshya16jain--house-to-home-verify-web.us-east.modal.run, set as `window.CCE_VERIFY_API` in `public/firebase-config.js`. Secret `house-to-home` holds FIREBASE_SERVICE_ACCOUNT. One container (uploads live on its disk). Free plan: $1/month of credit without a card.
 
 ## Data model (Firestore)
 
@@ -38,7 +39,7 @@ Houses hold 2–8 roommates; the House Captain creates the house and shares a 6-
 
 ## Sign-up
 
-Email + password only (user, 2026-12-01: no SMS code, no email verification). Any signed-in, non-anonymous account can play; the server's `requireVerified` only rejects anonymous tokens.
+No sign-up (user, 2026-12-01): the app signs each device in as a Firebase anonymous guest and opens on Home. The Vercel API and the Python backend accept any signed-in token, guests included. Email + password remains available from Me → Account.
 
 ## Commands
 
