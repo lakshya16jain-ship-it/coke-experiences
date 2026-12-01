@@ -42,8 +42,7 @@ export function requireUid(auth, message = 'Sign in first.') {
 }
 export function requireVerified(auth, message = 'Sign in first.') {
   const uid = requireUid(auth, message);
-  // No second factor: any real (non-anonymous) account can play.
-  if (auth.firebase?.sign_in_provider === 'anonymous') throw new HttpError('unauthenticated', message);
+  // No sign-up: guest (anonymous) accounts play too.
   return uid;
 }
 

@@ -92,12 +92,6 @@ async function join(store, code, uid, privacy) {
   return { code, moved };
 }
 
-async function requireProfile(store, uid) {
-  const profile = await store.doc(`profiles/${uid}`).get();
-  if (!profile.exists || !profile.get('firstName')) throw new HttpError('failed-precondition', 'Add your first name first.');
-  return profile;
-}
-
 // Profile: first name and self-declared arrival month. Nothing else is collected.
 export async function saveProfile({ auth, data }) {
   const uid = requireUid(auth);
@@ -119,7 +113,6 @@ export async function createHouse({ auth, data }) {
   const name = String(data?.name ?? '').trim().slice(0, 32);
   if (!name) throw new HttpError('invalid-argument', 'Give your house a name.');
   const store = db();
-  await requireProfile(store, uid);
   if (await houseOf(store, uid)) throw new HttpError('failed-precondition', 'You are already in a house. Leave it first to start a new one.');
   let code;
   for (let i = 0; i < 8 && !code; i++) {
@@ -143,7 +136,6 @@ export async function joinHouse({ auth, data }) {
   const code = String(data?.code ?? '').toUpperCase().replace(/[^A-Z0-9]/g, '');
   if (!codePattern.test(code)) throw new HttpError('invalid-argument', 'Enter the 6-character house code.');
   const store = db();
-  await requireProfile(store, uid);
   const house = await store.doc(`houses/${code}`).get();
   if (!house.exists) throw new HttpError('not-found', `No house with code ${code}. Check the code and try again.`);
   const current = await houseOf(store, uid);

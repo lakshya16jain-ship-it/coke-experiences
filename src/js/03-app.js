@@ -1259,7 +1259,7 @@ let pendingCode='';
 function subscribeSocial(){const db=CAP.db;if(!db)return;
  const on=(q,k)=>q.onSnapshot(s=>{SOC[k]=s.docs.map(d=>({id:d.id,...d.data()}));SOC.ok=true;names(SOC[k].map(o=>o.uid));
   // Membership lives on the server, so the house follows the account to any phone.
-  if(k==='members'&&CAP.me){const mine=SOC.members.find(m=>m.uid===CAP.me)?.code||'';if(mine!==S.house){S.house=mine;save();renderPages()}watchPool();SOC.membersLoaded=true;maybeAskForHouse()}
+  if(k==='members'&&CAP.me){const mine=SOC.members.find(m=>m.uid===CAP.me)?.code||'';if(mine!==S.house){S.house=mine;save();renderPages()}watchPool();SOC.membersLoaded=true}
   renderFeed();renderEvents();if(EVS.open&&document.querySelector('#sheetBody [data-evsheet]'))drawEvSheet()},()=>{});
  on(db.collection('houses').limit(500),'houses');on(db.collection('leaders').orderBy('points','desc').limit(200),'leaders');on(db.collection('houseMembers').limit(2000),'members');on(db.collection('rsvps').limit(2000),'rsvps')}
 const memberPriv=()=>({nudge:!!S.nudgeOk,hidePts:!S.sqPts});
@@ -1282,13 +1282,13 @@ async function houseCall(name,data,busy){
  finally{if(busy)busy.disabled=false}}
 // Onboarding: the house is the point of the app, so anyone without one is asked straight after sign-in.
 let houseAsked=false;
-function maybeAskForHouse(){if(houseAsked||!CAP.me||!SOC.membersLoaded||!CAP.profileLoaded)return;if(!CAP.profile){houseAsked=true;showProfileGate();return}if(S.house)return;houseAsked=true;showHouseGate()}
+// Nothing is asked on launch: the house screen opens only when the player taps a house button.
+function maybeAskForHouse(){if(houseAsked||!CAP.me||S.house)return;houseAsked=true;showHouseGate()}
 // Profile: first name and self-declared arrival month. Nothing else is asked.
 async function loadProfile(){
  if(!CAP.db||!CAP.me)return;
  try{const d=await CAP.db.doc('profiles/'+CAP.me).get();CAP.profile=d.exists&&d.get('firstName')?d.data():null;if(CAP.profile)NAMES[CAP.me]=CAP.profile.firstName}catch(e){CAP.profile=null}
- CAP.profileLoaded=true;
- maybeAskForHouse()}
+ CAP.profileLoaded=true}
 function showProfileGate(){
  const gate=$('#onb');setAccountGate(true);
  const now=new Date(),max=now.getFullYear()+'-'+String(now.getMonth()+1).padStart(2,'0'),p=CAP.profile||{};
@@ -1642,10 +1642,11 @@ async function firebaseCaps(config){
   for(const f of ['firebase-app-compat.js','firebase-auth-compat.js','firebase-firestore-compat.js','firebase-storage-compat.js'])await loadFirebaseScript(B+f);
   const app=firebase.initializeApp(config),auth=firebase.auth(),fs=firebase.firestore();
   await new Promise(r=>{const off=auth.onAuthStateChanged(()=>{off();r()})});
-  if(auth.currentUser?.isAnonymous)await auth.signOut();
   // Profiles are written by the API (saveProfile); the app only reads them.
   const saveProfile=()=>null;
   const user={provider:'firebase',signOut:()=>auth.signOut(),
+   // No sign-up: every device gets a silent guest account so it can go straight to the main menu.
+   guest:async()=>{try{await auth.signInAnonymously()}catch(e){console.warn('Guest sign-in failed',e)}},
    emailAccount:async(email,password,register)=>{
     if(!register){await auth.signInWithEmailAndPassword(email,password);return}
     const result=await auth.createUserWithEmailAndPassword(email,password);
@@ -1655,7 +1656,7 @@ async function firebaseCaps(config){
     await auth.currentUser.getIdToken(true);
     return auth.currentUser.emailVerified;
    },
-   verified:()=>!!(auth.currentUser&&!auth.currentUser.isAnonymous),
+   verified:()=>!!auth.currentUser,
    id:async()=>auth.currentUser&&auth.currentUser.uid,
    isAnon:()=>!!(auth.currentUser&&auth.currentUser.isAnonymous),
    profiles:async ids=>{const out={};await Promise.all(ids.map(async i=>{try{const d=await fs.doc('profiles/'+i).get();if(d.exists)out[i]={name:d.data().firstName||d.data().name||''}}catch(e){}}));return out},
@@ -1719,7 +1720,7 @@ async function startStreetMap() {
  Object.assign(CAP,{db,user,assets});
  if (!user) { showAccountGate('Could not connect to sign-in. Check your connection and try again.'); return; }
  CAP.me=await user.id();
- if (!CAP.me) { showAccountGate(); return; }
+ if (!CAP.me) { await user.guest(); CAP.me=await user.id(); }
 
  setAccountGate(false);
  FX.stagger([$('header.home'),$('.tools'),$('#homeOpening'),$('#weekCard'),$('nav')],{y:18,gap:.06,delay:.1});
