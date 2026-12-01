@@ -8,3 +8,5 @@ window.FIREBASE_CONFIG = {
 };
 // The native Android/iOS app and local previews call the API on the deployed Vercel site.
 window.CCE_API_BASE = 'https://coke-experiences.vercel.app';
+// Verification models backend (FirstNN, DrinkNN, FraudNN) on Modal: selfie and Coke-video checks go here instead of Gemini.
+window.CCE_VERIFY_API = 'https://lakshya16jain--house-to-home-verify-web.us-east.modal.run';
