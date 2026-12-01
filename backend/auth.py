@@ -35,13 +35,12 @@ class Caller:
 
 
 def verify_token(token: str) -> Caller:
-    """Overridden in tests. Phone sign-in or a verified email counts as verified."""
+    """Overridden in tests. No sign-up step (user, 2026-12-01): any Firebase account, guests included, counts."""
     init_firebase()
     from firebase_admin import auth
 
     claims = auth.verify_id_token(token, check_revoked=True)
-    via_phone = claims.get("firebase", {}).get("sign_in_provider") == "phone" and bool(claims.get("phone_number"))
-    return Caller(uid=claims["uid"], verified=via_phone or claims.get("email_verified") is True, staff=claims.get("staff") is True)
+    return Caller(uid=claims["uid"], verified=True, staff=claims.get("staff") is True)
 
 
 def caller(authorization: str = Header(default="")) -> Caller:
@@ -59,7 +58,7 @@ def caller(authorization: str = Header(default="")) -> Caller:
 def verified_caller(authorization: str = Header(default="")) -> Caller:
     who = caller(authorization)
     if not who.verified:
-        raise HTTPException(403, "Verify your phone number or email first")
+        raise HTTPException(403, "Sign in first")
     return who
 
 
