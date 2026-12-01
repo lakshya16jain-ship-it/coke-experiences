@@ -19,7 +19,7 @@ const EARNED = ['verifiedPoints', 'eventPoints', 'firstPoints'];
 const memberId = (code, uid) => code + '__' + uid;
 const CAMPUSES = JSON.parse(readFileSync(new URL('../config/campuses.json', import.meta.url), 'utf8')).campuses;
 export const campusById = id => CAMPUSES.find(campus => campus.id === id) ?? null;
-const requireMember = auth => requireVerified(auth, 'Verify your phone number or email first.');
+const requireMember = auth => requireVerified(auth, 'Sign in first.');
 
 // Points an account holds outside any house pool.
 export const personalBalance = account =>

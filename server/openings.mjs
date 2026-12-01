@@ -12,7 +12,7 @@ const mimeTypes = new Set(['video/mp4', 'video/webm']);
 const maxSessionAge = 5 * 60 * 1000;
 const sessionIdPattern = /^[a-zA-Z0-9]{20}$/;
 const fields = ['cocaColaProduct', 'personSips', 'samePersonThroughout', 'continuousCapture'];
-const requireOpener = auth => requireVerified(auth, 'Verify your email to earn points.');
+const requireOpener = auth => requireVerified(auth, 'Sign in to earn points.');
 
 export async function startOpening({ auth }) {
   const uid = requireOpener(auth);

@@ -59,7 +59,7 @@ async function housematesWithStamp(store, uid, week, code) {
 }
 
 export async function verifyWeeklyFirst({ auth, data }) {
-  const uid = requireVerified(auth, 'Verify your email to earn a stamp.');
+  const uid = requireVerified(auth, 'Sign in to earn a stamp.');
   const { week, selfie, keep } = data ?? {};
   if (!validWeek(week) || !isImage(selfie)) {
     throw new HttpError('invalid-argument', 'Take a selfie of your First and try again.');

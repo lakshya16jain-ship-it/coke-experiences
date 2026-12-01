@@ -39,7 +39,7 @@ Houses hold 2–8 roommates; the House Captain creates the house and shares a 6-
 
 ## Sign-up
 
-Phone number + SMS code (Firebase phone auth, invisible reCAPTCHA), email as fallback. Real SMS needs billing on the Firebase project; Firebase test phone numbers work without it.
+Email + password only (user, 2026-12-01: no SMS code, no email verification). Any signed-in, non-anonymous account can play; the server's `requireVerified` only rejects anonymous tokens.
 
 ## Commands
 

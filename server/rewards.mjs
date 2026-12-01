@@ -14,7 +14,7 @@ export const CATALOG = {
 };
 // Members of a house spend from the shared pool; anyone not in a house spends their own points.
 export async function redeemReward({ auth, data }) {
-  const uid = requireVerified(auth, 'Verify your email to redeem rewards.');
+  const uid = requireVerified(auth, 'Sign in to redeem rewards.');
   const id = data?.reward;
   const reward = Object.hasOwn(CATALOG, id) ? CATALOG[id] : null;
   if (!reward) throw new HttpError('invalid-argument', 'Choose a reward.');

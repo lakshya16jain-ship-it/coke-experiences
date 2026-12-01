@@ -40,11 +40,10 @@ export function requireUid(auth, message = 'Sign in first.') {
   if (!auth?.uid) throw new HttpError('unauthenticated', message);
   return auth.uid;
 }
-export function requireVerified(auth, message) {
-  const uid = requireUid(auth);
-  // Phone sign-in proves the number with an SMS code; email accounts must verify their address.
-  const viaPhone = auth.firebase?.sign_in_provider === 'phone' && typeof auth.phone_number === 'string';
-  if (!viaPhone && auth.email_verified !== true) throw new HttpError('failed-precondition', message);
+export function requireVerified(auth, message = 'Sign in first.') {
+  const uid = requireUid(auth, message);
+  // No second factor: any real (non-anonymous) account can play.
+  if (auth.firebase?.sign_in_provider === 'anonymous') throw new HttpError('unauthenticated', message);
   return uid;
 }
 

@@ -335,7 +335,7 @@ async function runOpeningCheck(check) {
   try {
     if (!check.demo) {
       if (!CAP.fn || !CAP.me) throw new Error('Connect to Firebase and sign in to earn points.');
-      if (!CAP.user?.verified?.()) throw new Error('Verify your email from Me → Account before earning points.');
+      if (!CAP.user?.verified?.()) throw new Error('Sign in from Me → Account before earning points.');
       const { data } = await CAP.fn('startOpening')({});
       check.session = data.id;
     }
@@ -509,17 +509,7 @@ function setAccountGate(locked) {
   for (const view of scr.children) if (view !== gate && view.id !== 'toast') view.inert = locked;
 }
 
-function phoneError(error) {
-  const code = String(error?.code || '');
-  if (code.includes('invalid-phone-number')) return 'That number doesn’t look right. Check it and try again.';
-  if (code.includes('invalid-verification-code')) return 'That code isn’t right. Check the text and try again.';
-  if (code.includes('code-expired')) return 'That code expired. Go back and send a new one.';
-  if (code.includes('too-many-requests') || code.includes('quota-exceeded')) return 'Too many tries. Wait a few minutes and try again.';
-  if (code.includes('operation-not-allowed') || code.includes('billing')) return 'Phone sign-up isn’t switched on for this app yet. Use email for now.';
-  return error?.message || 'Something went wrong. Try again.';
-}
-
-function showAccountGate(message, mode = 'phone') {
+function showAccountGate(message) {
   setAccountGate(true);
   const gate = $('#onb');
   if (!CAP.user) {
@@ -527,50 +517,8 @@ function showAccountGate(message, mode = 'phone') {
     $('#accountRetry').onclick = () => location.reload();
     return;
   }
-  const intro = `<strong class="account-brand">Coca-Cola Experiences</strong><h1>Your house. Your Firsts. A trip home.</h1><p>Sign up with your phone number, then join your roommates as a house.</p>`;
+  const intro = `<strong class="account-brand">Coca-Cola Experiences</strong><h1>Your house. Your Firsts. A trip home.</h1><p>Create an account with your email, then join your roommates as a house.</p>`;
   const pitch = `<div class="account-info"><strong>How it works</strong><p>A new Canadian First unlocks every Monday. Do it with your house, buy a Coca-Cola, and earn points toward rewards and a draw for a trip home to India.</p><a href="about.html">See how it works</a></div>`;
-  if (mode === 'phone') {
-    gate.innerHTML = `<section class="account-panel">${intro}
-      <form id="phoneStart">
-        <label for="signupPhone">Mobile number</label>
-        <input id="signupPhone" type="tel" inputmode="tel" required autocomplete="tel" placeholder="(416) 555-0123">
-        <button type="submit" class="btn">Text me a code</button>
-      </form>
-      <form id="phoneConfirm" hidden>
-        <label for="signupCode">6-digit code</label>
-        <input id="signupCode" inputmode="numeric" autocomplete="one-time-code" pattern="[0-9]{6}" maxlength="6" required>
-        <button type="submit" class="btn">Verify and continue</button>
-      </form>
-      <p id="startAccountStatus" role="status"></p>
-      <div id="recaptcha"></div>
-      <button type="button" class="btn ghost" id="useEmail">Use email instead</button>
-      ${pitch}</section>`;
-    FX.stagger(gate.querySelector('.account-panel').children, { y: 24, gap: .07, delay: .1 });
-    const status = $('#startAccountStatus');
-    $('#useEmail').onclick = () => showAccountGate(message, 'email');
-    $('#phoneStart').onsubmit = async event => {
-      event.preventDefault();
-      const button = event.submitter; button.disabled = true;
-      const raw = $('#signupPhone').value.replace(/[^\d+]/g, '');
-      const number = raw.startsWith('+') ? raw : raw.length === 10 ? '+1' + raw : raw.length === 11 && raw[0] === '1' ? '+' + raw : '';
-      if (!number) { status.textContent = 'Enter a 10-digit Canadian number, or start with + for another country.'; button.disabled = false; return; }
-      status.textContent = 'Sending your code…';
-      try {
-        await CAP.user.phoneStart(number);
-        $('#phoneStart').hidden = true; $('#phoneConfirm').hidden = false;
-        status.textContent = 'We texted a code to ' + number + '.';
-        $('#signupCode').focus();
-      } catch (error) { status.textContent = phoneError(error); button.disabled = false; }
-    };
-    $('#phoneConfirm').onsubmit = async event => {
-      event.preventDefault();
-      const button = event.submitter; button.disabled = true;
-      status.textContent = 'Checking the code…';
-      try { await CAP.user.phoneConfirm($('#signupCode').value.trim()); location.reload(); }
-      catch (error) { status.textContent = phoneError(error); button.disabled = false; }
-    };
-    return;
-  }
   gate.innerHTML = `<section class="account-panel">${intro}
     <form id="startAccount">
       <label for="signupEmail">Email</label>
@@ -581,10 +529,8 @@ function showAccountGate(message, mode = 'phone') {
       <button type="submit" class="btn ghost" value="signin">Sign in</button>
       <p id="startAccountStatus" role="status"></p>
     </form>
-    <button type="button" class="btn ghost" id="usePhone">Use my phone number instead</button>
     ${pitch}</section>`;
   FX.stagger(gate.querySelector('.account-panel').children, { y: 24, gap: .07, delay: .1 });
-  $('#usePhone').onclick = () => showAccountGate(message, 'phone');
   $('#startAccount').onsubmit = async event => {
     event.preventDefault();
     const form = event.currentTarget;
@@ -609,7 +555,7 @@ function openAccount() {
     <label>Password <input id="accountPassword" type="password" required minlength="8" autocomplete="current-password" style="width:100%"></label>
     <button class="btn" type="submit" value="signin">Sign in</button>
     <button class="btn ghost" type="submit" value="register">Create account</button>
-    <button class="btn ghost" type="button" id="checkEmail">I verified my email</button><button class="btn ghost" type="button" id="accountSignOut">Sign out</button>
+    <button class="btn ghost" type="button" id="accountSignOut">Sign out</button>
     <p role="status" id="accountStatus"></p></form>`);
   const form = $('#accountForm');
   const status = $('#accountStatus');
@@ -629,12 +575,6 @@ function openAccount() {
   $('#accountSignOut').onclick = async () => {
     try { await CAP.user.signOut(); location.reload(); } catch(error) { status.textContent=error.message; }
   };
-  $('#checkEmail').onclick = async () => {
-    try {
-      if (!await CAP.user.refreshEmail()) { status.textContent = 'Open the verification link in your email first.'; return; }
-      location.reload();
-    } catch (error) { status.textContent = error.message; }
-  };
 }
 
 // Weekly First: a live selfie taken in the app, verified by Gemini on the server.
@@ -650,7 +590,7 @@ const expectedPoints = week => pointsForWeek(week) * (week === CAP.activeWeek ? 
 function openWeeklySubmission(week = CAP.activeWeek) {
   if (typeof week !== 'number') week = CAP.activeWeek;
   if (!week) { toast('Pick a First from your Passport.'); tab('passport'); return; }
-  if (!CAP.user?.verified?.()) { toast('Verify your email from Me → Account before submitting.'); return; }
+  if (!CAP.user?.verified?.()) { toast('Sign in from Me → Account before submitting.'); return; }
   if (CAP.stamps?.has(week)) { toast('Week ' + week + ' is already stamped.'); return; }
   const check = { week, facing: 'user', photo: null, keep: S.keepMem !== false };
   F = check;
@@ -1709,26 +1649,17 @@ async function firebaseCaps(config){
   if(auth.currentUser?.isAnonymous)await auth.signOut();
   // Profiles are written by the API (saveProfile); the app only reads them.
   const saveProfile=()=>null;
-  let recaptcha=null,confirmation=null;
   const user={provider:'firebase',signOut:()=>auth.signOut(),
-   // Phone sign-up: Firebase texts a 6-digit code; an invisible reCAPTCHA guards the send.
-   phoneStart:async number=>{
-    if(!recaptcha){recaptcha=new firebase.auth.RecaptchaVerifier('recaptcha',{size:'invisible'});await recaptcha.render()}
-    confirmation=await auth.signInWithPhoneNumber(number,recaptcha);
-   },
-   phoneConfirm:async code=>{if(!confirmation)throw new Error('Send a code first.');await confirmation.confirm(code)},
    emailAccount:async(email,password,register)=>{
     if(!register){await auth.signInWithEmailAndPassword(email,password);return}
     const result=await auth.createUserWithEmailAndPassword(email,password);
-    await result.user.sendEmailVerification();
    },
    refreshEmail:async()=>{
     await auth.currentUser.reload();
     await auth.currentUser.getIdToken(true);
     return auth.currentUser.emailVerified;
    },
-   verified:()=>!!(auth.currentUser?.emailVerified||auth.currentUser?.phoneNumber),
-   phone:()=>auth.currentUser?.phoneNumber||'',
+   verified:()=>!!(auth.currentUser&&!auth.currentUser.isAnonymous),
    id:async()=>auth.currentUser&&auth.currentUser.uid,
    isAnon:()=>!!(auth.currentUser&&auth.currentUser.isAnonymous),
    profiles:async ids=>{const out={};await Promise.all(ids.map(async i=>{try{const d=await fs.doc('profiles/'+i).get();if(d.exists)out[i]={name:d.data().firstName||d.data().name||''}}catch(e){}}));return out},
