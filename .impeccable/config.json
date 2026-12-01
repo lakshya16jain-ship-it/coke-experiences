@@ -29,6 +29,15 @@
         "value": "unity",
         "createdAt": "2026-11-27T05:40:15.511Z",
         "reason": "Claude: PRODUCT.md brand commitment - TCCC Unity is the official team-supplied Coca-Cola typeface (Figtree is the fallback until the files arrive); legacy family names"
+      },
+      {
+        "rule": "cream-palette",
+        "value": "*",
+        "files": [
+          "docs/screens/index.html"
+        ],
+        "createdAt": "2026-12-01T17:14:58.547Z",
+        "reason": "Model decision: page background is the app's documented Warm Ground token #F7F1F0 (DESIGN.md, src/brand.css --bg), reused so screenshots sit on the app's own ground"
       }
     ]
   }
