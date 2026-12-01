@@ -51,6 +51,8 @@ export function requireVerified(auth, message = 'Sign in first.') {
 // The schema is strict JSON Schema: every property required, no extra properties.
 import OpenAI from 'openai';
 let openai = null;
+// A short, safe code for the provider failure (HTTP status or error name), shown to help diagnose. Never the key.
+export const providerCode = error => ' (' + (error?.status ? 'provider ' + error.status : error?.name || 'error') + ')';
 export const visionConfigured = () => !!(process.env.OPENAI_API_KEY || (process.env.GEMINI_API_KEY && process.env.GEMINI_MODEL));
 export async function vision(prompt, images, name, schema) {
   if (process.env.OPENAI_API_KEY) {

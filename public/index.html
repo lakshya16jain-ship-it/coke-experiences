@@ -1278,6 +1278,16 @@ async function runOpeningCheck(check) {
   }
 }
 
+// The fast check (Vercel API + vision model) first; if the provider is unavailable, the verification models backend.
+async function withFallback(fast, models) {
+  try { return await fast(); }
+  catch (error) {
+    if (!window.CCE_FALLBACK_API || !/unavailable/.test(String(error?.code))) throw error;
+    console.warn('Fast check unavailable, using the verification models:', error.message);
+    return { data: await models() };
+  }
+}
+
 // Still JPEG frames (base64), evenly spaced through a recorded clip. The vision check reads images, not video.
 async function clipFrames(blob, count) {
   const url = URL.createObjectURL(blob), video = document.createElement('video');
@@ -1304,7 +1314,7 @@ async function clipFrames(blob, count) {
 // Verification models backend (FirstNN / DrinkNN / FraudNN). Plan 09 flow: upload -> PUT -> finalize -> poll.
 // The server decides and credits points; the app only shows the authoritative result.
 async function verifyWithModels(kind, blob, week, onState = () => {}) {
-  const base = String(window.CCE_VERIFY_API).replace(/\/$/, '');
+  const base = String(window.CCE_VERIFY_API || window.CCE_FALLBACK_API).replace(/\/$/, '');
   const token = await firebase.auth().currentUser.getIdToken();
   const call = async (path, init = {}) => {
     const response = await fetch(base + path, { ...init, headers: { Authorization: 'Bearer ' + token, 'Content-Type': 'application/json', ...(init.headers || {}) } });
@@ -1339,9 +1349,14 @@ async function submitOpeningCheck(check) {
   acts('');
   const clip = check.clip;
   try {
+    const viaModels = () => verifyWithModels('drink', clip, null, text => { const s = $('#view .note'); if (s) s.textContent = text; });
     const { data } = window.CCE_VERIFY_API
-      ? { data: await verifyWithModels('drink', clip, null, text => { const s = $('#view .note'); if (s) s.textContent = text; }) }
-      : await CAP.fn('verifyOpening')({ id: check.session, frames: await clipFrames(clip, 6) });
+      ? { data: await viaModels() }
+      : await withFallback(async () => {
+        const frames = (await clipFrames(clip, 6).catch(() => [])).filter(f => f.length > 256);
+        if (frames.length < 2) { const e = new Error('Recording too short for the fast check.'); e.code = 'functions/unavailable'; throw e; }
+        return CAP.fn('verifyOpening')({ id: check.session, frames });
+      }, viaModels);
     if (F !== check) return;
     check.clip = null;
     showOpeningResult(check, {
@@ -1598,9 +1613,10 @@ async function submitSelfie(check) {
   status.textContent = 'Checking your First…';
   try {
     const selfie = await imageBase64(check.photo);
+    const viaModels = () => verifyWithModels('first', check.photo, check.week, text => { status.textContent = text; });
     const { data } = window.CCE_VERIFY_API
-      ? { data: await verifyWithModels('first', check.photo, check.week, text => { status.textContent = text; }) }
-      : await CAP.fn('verifyWeeklyFirst')({ week: check.week, selfie, keep: check.keep });
+      ? { data: await viaModels() }
+      : await withFallback(() => CAP.fn('verifyWeeklyFirst')({ week: check.week, selfie, keep: check.keep }), viaModels);
     if (F !== check) return;
     if (!data.accepted) {
       status.textContent = data.reason || 'We couldn’t verify this photo. Try another selfie.';
@@ -1868,6 +1884,11 @@ async function loadCampaign() {
     const active = weeks.value.docs.find(doc => doc.get('opensAt') <= now && now < doc.get('closesAt'));
     const week = Number(active?.id);
     if (Number.isInteger(week) && week >= 1 && week <= 52) CAP.activeWeek = week;
+  }
+  // No weeks published to the database: use the built-in calendar (Mondays from 2026-09-07, Toronto), as the server does.
+  if (!CAP.activeWeek) {
+    const week = Math.floor((Date.now() - Date.UTC(2026, 8, 7, 4)) / 6048e5) + 1;
+    if (week >= 1 && week <= 52) CAP.activeWeek = week;
   }
   if (stamps.status === 'fulfilled') {
     CAP.stamps = new Set(stamps.value.docs.map(doc => doc.get('week')));
@@ -2685,7 +2706,7 @@ async function startStreetMap() {
 
 // Wakes the verification backend early (it sleeps when idle), so models are loaded by the time a photo or video is sent.
 let wokeAt=0;
-function wakeVerify(){if(!window.CCE_VERIFY_API||Date.now()-wokeAt<120000)return;wokeAt=Date.now();fetch(String(window.CCE_VERIFY_API).replace(/\/$/,'')+'/healthz',{mode:'cors',cache:'no-store'}).catch(()=>{})}
+function wakeVerify(){const api=window.CCE_VERIFY_API||window.CCE_FALLBACK_API;if(!api||Date.now()-wokeAt<120000)return;wokeAt=Date.now();fetch(String(api).replace(/\/$/,'')+'/healthz',{mode:'cors',cache:'no-store'}).catch(()=>{})}
 // ---------- boot ----------
 (async()=>{
  wakeVerify();

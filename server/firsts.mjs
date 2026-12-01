@@ -2,8 +2,9 @@
 // Verified selfies can be kept as private Memories: metadata in memories/{uid}/items/{week},
 // the JPEG in memories/{uid}/photos/{week} (Firestore, so no paid Cloud Storage bucket is needed).
 import { createHash } from 'node:crypto';
+import { readFileSync } from 'node:fs';
 import { FieldValue } from 'firebase-admin/firestore';
-import { HttpError, db, requireUid, requireVerified, vision } from './core.mjs';
+import { HttpError, db, providerCode, requireUid, requireVerified, vision } from './core.mjs';
 import { creditPool, houseOf } from './houses.mjs';
 
 // Points economy (about 1.25 cents a point). Base points come from campaignWeeks/{n}.points,
@@ -18,6 +19,22 @@ const isImage = value => typeof value === 'string' && value.length > 256 &&
   value.length <= maxImageSize && /^[A-Za-z0-9+/]+={0,2}$/.test(value);
 const validWeek = week => Number.isSafeInteger(week) && week >= 1 && week <= 52;
 const verdictFields = ['personVisible', 'activityMatches', 'genuinePhoto'];
+
+// Built-in calendar (the same 52 Firsts the app shows, from src/js/01-core.js), used for any week that has not been
+// published to campaignWeeks. Weeks open Monday 00:00 Toronto time from the campaign start, as scripts/schedule.mjs does.
+let calendar = null;
+function builtInWeek(week) {
+  if (!calendar) {
+    const core = readFileSync(new URL('../src/js/01-core.js', import.meta.url), 'utf8');
+    const pick = name => JSON.parse(core.match(new RegExp(`const ${name}\\s*=\\s*(\\[[\\s\\S]*?\\n\\]);`))[1]);
+    calendar = { titles: pick('FIRSTS').flatMap(([, firsts]) => firsts), evidence: pick('FIRST_EVIDENCE'), points: pick('FIRST_POINTS') };
+  }
+  const start = Date.UTC(2026, 8, 7, 4);  // Monday 2026-09-07 00:00 in Toronto (EDT)
+  const opensAt = start + (week - 1) * 7 * 86_400_000;
+  return { enabled: true, title: calendar.titles[week - 1], evidence: calendar.evidence[week - 1], points: calendar.points[week - 1],
+           opensAt, closesAt: opensAt + 7 * 86_400_000 };
+}
+const weekConfig = snapshot => (snapshot.exists ? snapshot.data() : null) ?? builtInWeek(Number(snapshot.id));
 
 async function inspectSelfie(config, selfie) {
   const verdict = await vision(
@@ -71,7 +88,7 @@ export async function verifyWeeklyFirst({ auth, data }) {
   const config = await store.runTransaction(async transaction => {
     const [current, currentStamp, player] = await transaction.getAll(schedule, stamp, account);
     if (currentStamp.exists) return { complete: true };
-    const config = current.data();
+    const config = weekConfig(current);
     const now = Date.now();
     // Any First can be done at any time; doing it in its own week doubles the points.
     if (!config || config.enabled !== true || !Number.isSafeInteger(config.opensAt) ||
@@ -97,7 +114,7 @@ export async function verifyWeeklyFirst({ auth, data }) {
     verdict = await inspectSelfie(config, selfie);
   } catch (error) {
     console.error('Weekly verification unavailable:', error.message);
-    throw new HttpError('unavailable', 'Verification is temporarily unavailable.');
+    throw new HttpError('unavailable', 'Verification is temporarily unavailable.' + providerCode(error));
   }
   if (!verdict.personVisible || !verdict.activityMatches || !verdict.genuinePhoto) {
     const fallback = !verdict.genuinePhoto ? 'Use a new photo taken with your camera, not a screenshot or saved picture.'
@@ -112,11 +129,12 @@ export async function verifyWeeklyFirst({ auth, data }) {
     const [own, used, current, player] = await transaction.getAll(stamp, usedPhoto, schedule, account);
     if (own.exists) return { accepted: true, already: true };
     if (used.exists) return { accepted: false, reason: 'This photo has already been used. Take a new selfie.' };
-    if (current.get('enabled') !== true) throw new HttpError('failed-precondition', 'This First is not open for submissions.');
+    const week_ = weekConfig(current);
+    if (week_.enabled !== true) throw new HttpError('failed-precondition', 'This First is not open for submissions.');
 
     const now = Date.now();
-    const featured = current.get('opensAt') <= now && now < current.get('closesAt');
-    const configured = current.get('points');
+    const featured = week_.opensAt <= now && now < week_.closesAt;
+    const configured = week_.points;
     const base = Number.isSafeInteger(configured) && configured >= 10 && configured <= 500 ? configured : defaultPoints;
     // A streak counts consecutive weeks where the featured First was done during its week.
     const previous = player.get('streakWeek') === week - 1 ? (player.get('streak') ?? 0) : 0;

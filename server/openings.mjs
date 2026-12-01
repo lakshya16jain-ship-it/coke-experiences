@@ -3,7 +3,7 @@
 // prove purchase or that anything was swallowed, and it never identifies people (implementation plan, 05).
 import { createHash } from 'node:crypto';
 import { FieldValue } from 'firebase-admin/firestore';
-import { HttpError, db, requireVerified, vision } from './core.mjs';
+import { HttpError, db, providerCode, requireVerified, vision } from './core.mjs';
 import { creditPool, houseOf } from './houses.mjs';
 
 const reward = 10;
@@ -56,7 +56,7 @@ export async function verifyOpening({ auth, data }) {
   const uid = requireOpener(auth);
   const { id, frames } = data ?? {};
   if (typeof id !== 'string' || !sessionIdPattern.test(id) ||
-      !Array.isArray(frames) || frames.length < 3 || frames.length > maxFrames || !frames.every(isFrame)) {
+      !Array.isArray(frames) || frames.length < 2 || frames.length > maxFrames || !frames.every(isFrame)) {
     throw new HttpError('invalid-argument', 'Record a short video and try again.');
   }
 
@@ -92,7 +92,7 @@ export async function verifyOpening({ auth, data }) {
   } catch (error) {
     console.error('Opening verification unavailable:', error.message);
     await attempt.update({ state: 'ready' });
-    throw new HttpError('unavailable', 'Verification is temporarily unavailable.');
+    throw new HttpError('unavailable', 'Verification is temporarily unavailable.' + providerCode(error));
   }
 
   const house = await houseOf(store, uid);
