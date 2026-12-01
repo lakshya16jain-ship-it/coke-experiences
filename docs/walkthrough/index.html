@@ -1,0 +1,215 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>House to Home: app walkthrough</title>
+<style>
+:root{--red:#E30613;--red-d:#B8000A;--ink:#1C1617;--mute:#7A6E70;--bg:#F7F1F0;--card:#fff;--sep:rgba(28,22,23,.09)}
+*{box-sizing:border-box}
+body{margin:0;background:var(--bg);color:var(--ink);font:17px/1.55 system-ui,-apple-system,"Segoe UI",sans-serif}
+.wrap{max-width:1080px;margin:0 auto;padding:0 24px}
+header{background:var(--red);color:#fff;padding:64px 0 56px;border-radius:0 0 32px 32px}
+header .eyebrow{font:600 13px/1 system-ui;letter-spacing:.08em;text-transform:uppercase}
+h1{font-size:clamp(34px,5.5vw,58px);line-height:1.02;letter-spacing:-.025em;margin:14px 0 16px}
+header p{margin:0;max-width:58ch;font-size:19px}
+nav.toc{margin:28px 0 0;display:flex;flex-wrap:wrap;gap:8px}
+nav.toc a{color:#fff;text-decoration:none;font-size:14px;padding:7px 13px;border-radius:999px;background:rgba(255,255,255,.16)}
+nav.toc a:hover{background:rgba(255,255,255,.28)}
+main{padding:24px 0 80px}
+section.step{display:grid;grid-template-columns:300px 1fr;gap:56px;align-items:center;padding:56px 0;border-bottom:1px solid var(--sep)}
+section.step:last-of-type{border-bottom:0}
+.shots{display:flex;gap:14px}
+.shots img{width:100%;height:auto;display:block;border-radius:26px;box-shadow:0 1px 2px rgb(0 0 0/.08),0 14px 34px rgb(60 20 20/.14);background:#fff}
+.shots.two img{width:calc(50% - 7px)}
+.num{display:inline-grid;place-items:center;width:38px;height:38px;border-radius:50%;background:var(--red);color:#fff;font-weight:800;font-size:17px}
+h2{font-size:clamp(26px,3.4vw,34px);line-height:1.12;letter-spacing:-.015em;margin:14px 0 12px}
+.step p{margin:0 0 14px;max-width:56ch}
+ol.do{margin:6px 0 16px;padding:0;list-style:none;counter-reset:d;max-width:56ch}
+ol.do li{counter-increment:d;position:relative;padding:0 0 8px 34px}
+ol.do li::before{content:counter(d);position:absolute;left:0;top:1px;width:22px;height:22px;border-radius:50%;border:1.5px solid var(--red);color:var(--red);font:700 12px/19px system-ui;text-align:center}
+.tip{background:var(--card);border-radius:16px;padding:14px 18px;font-size:15px;color:var(--mute);max-width:56ch}
+.tip b{color:var(--ink)}
+table.pts{border-collapse:collapse;font-size:15px;margin:4px 0 14px;min-width:300px}
+table.pts td{padding:7px 0;border-bottom:1px solid var(--sep)}
+table.pts td:last-child{text-align:right;font-weight:700;padding-left:24px;white-space:nowrap}
+footer{color:var(--mute);font-size:14px;padding:0 0 48px}
+@media (max-width:760px){section.step{grid-template-columns:1fr;gap:26px;padding:44px 0}.shots{max-width:300px}.shots.two{max-width:100%}}
+</style>
+</head>
+<body>
+<header>
+  <div class="wrap">
+    <div class="eyebrow">Coca-Cola: House to Home · App walkthrough</div>
+    <h1>From first open to a trip home</h1>
+    <p>How a first-year student uses the app with their roommates: do a new Canadian First each week, enjoy a Coke, earn points as a house, and spend them on rewards and a draw for a trip home to India.</p>
+    <nav class="toc" aria-label="Steps">
+      <a href="#s1">1 Open</a><a href="#s2">2 House</a><a href="#s3">3 Your house</a><a href="#s4">4 Weekly First</a><a href="#s5">5 Enjoy a Coke</a><a href="#s6">6 Passport</a><a href="#s7">7 Ranks</a><a href="#s8">8 Feed</a><a href="#s9">9 Rewards</a><a href="#s10">10 Events</a><a href="#s11">11 Me</a>
+    </nav>
+  </div>
+</header>
+
+<main class="wrap">
+
+<section class="step" id="s1">
+  <div class="shots"><img src="../screens/01-home.png" alt="Home screen" width="390" height="844"></div>
+  <div>
+    <span class="num">1</span>
+    <h2>Open the app. You're in.</h2>
+    <p>There's no sign-up form. The app opens straight on Home and quietly gives the phone its own account, so points are saved from the first tap.</p>
+    <ol class="do">
+      <li><b>This week's First</b> sits at the top: the new Canadian experience that unlocks every Monday.</li>
+      <li><b>Enjoy a Coke</b> is the optional video bonus.</li>
+      <li><b>Around you</b> shows a map of places and events nearby.</li>
+    </ol>
+    <div class="tip"><b>Want to keep points across phones?</b> Add an email and password later from Me → Account.</div>
+  </div>
+</section>
+
+<section class="step" id="s2">
+  <div class="shots"><img src="../screens/12-house-join-or-start.png" alt="Join or start a house" width="390" height="844"></div>
+  <div>
+    <span class="num">2</span>
+    <h2>Join your house, or start one</h2>
+    <p>Roommates play together as one house of 2 to 8 people.</p>
+    <ol class="do">
+      <li>Tap the <b>House</b> tab, then the house button.</li>
+      <li>Got a code from your House Captain? Type the <b>6-letter code</b> and tap <b>Join my house</b>.</li>
+      <li>First one here? Name your house and tap <b>Start a house</b>. You become the House Captain and get a code and QR to share.</li>
+    </ol>
+    <div class="tip"><b>Solo is fine.</b> Tap "Not now, I'll play solo" and join a house whenever you like.</div>
+  </div>
+</section>
+
+<section class="step" id="s3">
+  <div class="shots"><img src="../screens/02-house.png" alt="House screen" width="390" height="844"></div>
+  <div>
+    <span class="num">3</span>
+    <h2>See your house at a glance</h2>
+    <p>Everyone's points go into one shared pot.</p>
+    <ol class="do">
+      <li>The top card shows this week's First, how many roommates have done it, and points to the next reward.</li>
+      <li>Each roommate shows their points and whether they've done this week.</li>
+      <li>Tap <b>Nudge</b> to remind someone who hasn't.</li>
+    </ol>
+  </div>
+</section>
+
+<section class="step" id="s4">
+  <div class="shots"><img src="../screens/10-weekly-first-selfie.png" alt="Weekly First selfie" width="390" height="844"></div>
+  <div>
+    <span class="num">4</span>
+    <h2>Do this week's First and take a selfie</h2>
+    <p>Go do the First (say, visit a biryani restaurant), then prove it with a live selfie taken in the app. The verification model checks the photo shows the First.</p>
+    <ol class="do">
+      <li>On Home, tap <b>Take my selfie</b>.</li>
+      <li>Choose whether to save it to your Memories (only you can see them).</li>
+      <li>Tap <b>Open camera</b>, take the selfie, and send it.</li>
+    </ol>
+    <table class="pts" aria-label="First points">
+      <tr><td>A weekly First</td><td>+50 to +200</td></tr>
+      <tr><td>Done in its own week</td><td>2×</td></tr>
+      <tr><td>Same First as housemates</td><td>×1.25, ×1.5 for 2+</td></tr>
+      <tr><td>Weekly streak</td><td>+10% a week, up to +50%</td></tr>
+    </table>
+    <div class="tip"><b>Live camera only.</b> Saved or downloaded photos can't be used.</div>
+  </div>
+</section>
+
+<section class="step" id="s5">
+  <div class="shots"><img src="../screens/11-enjoy-a-coke-drinknn.png" alt="Enjoy a Coke video" width="390" height="844"></div>
+  <div>
+    <span class="num">5</span>
+    <h2>Enjoy a Coke on camera</h2>
+    <p>An optional bonus: a few seconds of video of you taking a sip of a Coca-Cola. The DrinkNN model looks for the drink coming to your mouth and going back down, and checks it's a Coca-Cola product from its branding.</p>
+    <ol class="do">
+      <li>On Home, tap <b>Enjoy a Coke</b>.</li>
+      <li>Tap <b>Start the video</b> and keep your drink in view.</li>
+      <li>Take a sip when the app says so, then lower it.</li>
+    </ol>
+    <div class="tip"><b>If it can't tell the brand</b>, a person takes a quick look instead. Colour alone never counts as Coke. Receipts, not this video, carry purchase points.</div>
+  </div>
+</section>
+
+<section class="step" id="s6">
+  <div class="shots"><img src="../screens/06-passport.png" alt="Passport" width="390" height="844"></div>
+  <div>
+    <span class="num">6</span>
+    <h2>Fill your Passport</h2>
+    <p>All 52 Firsts of the year, one stamp each. Missed one? Any First can still be done later at normal points; doing it in its own week doubles them.</p>
+    <ol class="do">
+      <li>Tap the <b>Passport</b> tab.</li>
+      <li>Tap any First to see it and submit your selfie.</li>
+    </ol>
+  </div>
+</section>
+
+<section class="step" id="s7">
+  <div class="shots two"><img src="../screens/03-house-ranks-canada.png" alt="House ranks across Canada" width="390" height="844"><img src="../screens/04-house-ranks-personal.png" alt="Personal ranks" width="390" height="844"></div>
+  <div>
+    <span class="num">7</span>
+    <h2>Climb the ranks</h2>
+    <ol class="do">
+      <li>In the <b>House</b> tab, tap <b>Ranks</b>.</li>
+      <li><b>Canada</b> is House vs House on total points this season.</li>
+      <li><b>Personal</b> ranks every player on the points they earned.</li>
+    </ol>
+  </div>
+</section>
+
+<section class="step" id="s8">
+  <div class="shots"><img src="../screens/05-firsts-feed.png" alt="Firsts feed" width="390" height="844"></div>
+  <div>
+    <span class="num">8</span>
+    <h2>See what other houses did</h2>
+    <ol class="do">
+      <li>In the <b>House</b> tab, tap <b>Everyone</b> or <b>Friends</b>.</li>
+      <li>Cheer and comment on other people's Firsts.</li>
+    </ol>
+  </div>
+</section>
+
+<section class="step" id="s9">
+  <div class="shots"><img src="../screens/07-rewards.png" alt="Rewards" width="390" height="844"></div>
+  <div>
+    <span class="num">9</span>
+    <h2>Spend points on rewards</h2>
+    <p>Tap the <b>Rewards</b> tab. What your house pot can buy now is at the top.</p>
+    <table class="pts" aria-label="Rewards">
+      <tr><td>Free Coca-Cola, any 500 mL</td><td>200 pts</td></tr>
+      <tr><td>Coca-Cola 6-pack</td><td>500 pts</td></tr>
+      <tr><td>Coca-Cola tote bag</td><td>1,000 pts</td></tr>
+      <tr><td>Entry to the trip-home draw (Week 52)</td><td>1,500 pts</td></tr>
+    </table>
+  </div>
+</section>
+
+<section class="step" id="s10">
+  <div class="shots"><img src="../screens/09-events.png" alt="Events" width="390" height="844"></div>
+  <div>
+    <span class="num">10</span>
+    <h2>Go to an event</h2>
+    <ol class="do">
+      <li>Tap the calendar button on Home to open <b>Events</b>.</li>
+      <li>Get a ticket, then check in with staff at the event for <b>+50</b>.</li>
+    </ol>
+  </div>
+</section>
+
+<section class="step" id="s11">
+  <div class="shots"><img src="../screens/08-me.png" alt="Me" width="390" height="844"></div>
+  <div>
+    <span class="num">11</span>
+    <h2>Make it yours</h2>
+    <ol class="do">
+      <li>Tap the <b>Me</b> tab for your stats, Memories and year recap.</li>
+      <li>Choose your privacy settings, such as whether check-ins count toward hot spots.</li>
+      <li>Open <b>Account</b> to add an email and password.</li>
+    </ol>
+  </div>
+</section>
+
+</main>
+<footer class="wrap">Screens use the app's built-in sample house, so names and points are demo data. Point values match the current app and may change with the pitch deck.</footer>
+</body>
+</html>

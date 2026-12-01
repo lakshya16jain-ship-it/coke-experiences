@@ -86,6 +86,10 @@ body{background:var(--bg);color:var(--ink);font-family:var(--f)}
 .card .btn.sm:not(.ghost):not([disabled]){background:var(--red);color:#fff}
 .ph{border-radius:0 0 30px 30px;padding-bottom:24px;background:var(--red)}
 .ph h2{font-family:var(--disp);letter-spacing:-.02em}
+.me-name-label{display:block;font-size:13px;font-weight:700;letter-spacing:.06em;text-transform:uppercase;color:#fff;margin:0 0 6px}
+.me-name{display:block;width:100%;font:800 34px/1.1 var(--disp);letter-spacing:-.02em;color:#fff;background:transparent;border:0;border-bottom:2px solid rgba(255,255,255,.55);border-radius:0;padding:2px 0 6px;outline:none}
+.me-name::placeholder{color:#fff;opacity:.7}
+.me-name:focus{border-bottom-color:#fff}
 .ph p{font-size:17px;font-weight:600;color:#fff}
 .ph .seg{background:rgba(0,0,0,.2);border-radius:999px;padding:3px}
 .ph .seg button{border-radius:999px;font-weight:700}

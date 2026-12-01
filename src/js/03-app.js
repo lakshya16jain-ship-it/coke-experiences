@@ -316,7 +316,7 @@ function showOpeningSetup(check) {
     <p>A few seconds is enough: keep your drink in view and take a sip when we say so.</p>
     <p class="note">${check.demo
       ? 'Try the live camera feedback. This practice video stays on your phone.'
-      : 'Optional bonus. Your short video is sent to our verification service and checked by Google Gemini. It is never posted.'}</p>
+      : 'Optional bonus. Your short video is sent to our verification service, which checks for a sip of a Coca-Cola. It is never posted.'}</p>
   </div>`);
   acts('<button class="btn" id="openingStart">Start the video</button>');
   const start = $('#openingStart');
@@ -577,7 +577,7 @@ function openAccount() {
   };
 }
 
-// Weekly First: a live selfie taken in the app, verified by Gemini on the server.
+// Weekly First: a live selfie taken in the app, verified on the server (FirstNN when CCE_VERIFY_API is set, else Gemini).
 // Live capture (not the photo library) keeps people from submitting saved or downloaded pictures.
 const SELFIE = { stream: null };
 function stopSelfieCamera() {
@@ -606,7 +606,7 @@ function showSelfieIntro(check) {
   view(`<div style="padding:18px;width:100%"><b style="font:700 22px var(--f)">Take a selfie doing it</b>
     <p>Show yourself and the First in one shot: ${esc(evidenceForWeek(check.week))}.</p>
     <p><b>+${expectedPoints(check.week)} pts</b> ${featured ? '(2× because it’s this week’s First)' : '· do it in its own week next time for 2×'}. Streak and house bonuses are added on top.</p>
-    <p class="note">Your photo is sent to our verification service and checked by Google Gemini. Screenshots and saved pictures are rejected.</p>
+    <p class="note">Your photo is sent to our verification service, which checks it shows you doing the First. Screenshots and saved pictures are rejected.</p>
     <label class="row" style="gap:10px;margin-top:14px"><input type="checkbox" id="selfieKeep" ${check.keep ? 'checked' : ''}> <span>Save it to my Memories for my year recap. Only you can see it.</span></label></div>`);
   $('#selfieKeep').onchange = event => { check.keep = event.target.checked; S.keepMem = check.keep; save(); };
   acts('<button class="btn" id="selfieOpen">Open camera</button>');
@@ -1182,9 +1182,26 @@ async function showRewardCode(r){
  sheet(`<span class="tag">Reward</span><h3 id="shT">${esc(r.name)}</h3><p style="margin:0;color:var(--mute)">Show this at checkout. Staff enter the code to redeem it.</p><div id="rewardQR" style="text-align:center;margin:12px 0"></div><div style="text-align:center;font:700 22px var(--f);letter-spacing:.04em;margin-bottom:14px">${esc(r.code)}</div><button class="btn" id="later">Done</button>`);
  $('#later').onclick=closeSheet;
  try{if(!window.qrcode)await loadScript('https://cdn.jsdelivr.net/npm/qrcode-generator@1.4.4/qrcode.js');const qr=window.qrcode(0,'M');qr.addData(r.code);qr.make();const t=$('#rewardQR');if(t)t.innerHTML=qr.createImgTag(5,8,'Reward code QR')}catch(e){}}
+// The name on Me is a text field: saved to the profile on the server, which also updates the boards.
+document.addEventListener('change', async event => {
+ if (event.target.id !== 'meName') return;
+ const input = event.target, status = $('#meNameStatus'), name = input.value.trim();
+ if (!name) { input.value = NAMES[CAP.me] || ''; return; }
+ if (name === NAMES[CAP.me]) return;
+ if (status) status.textContent = 'Saving…';
+ try {
+  const { data } = await CAP.fn('saveProfile')({ firstName: name });
+  NAMES[CAP.me] = data.firstName; CAP.profile = { ...(CAP.profile || {}), ...data }; input.value = data.firstName;
+  if (status) status.textContent = 'Saved';
+ } catch (error) {
+  if (error.code === 'functions/demo') { NAMES[CAP.me] = name; if (status) status.textContent = 'Saved on this phone (demo)'; return; }
+  if (status) status.textContent = error.message || 'Couldn’t save your name. Try again.';
+ }
+});
+document.addEventListener('keydown', event => { if (event.target.id === 'meName' && event.key === 'Enter') event.target.blur(); });
 function renderPagesRest(){
- $('#pg-me').innerHTML=`<header class="ph"><h2>${esc(CAP.me&&NAMES[CAP.me]||'Aarav S.')}</h2><p>From Delhi, in Brampton since August</p></header>
- <div class="card"><b>Verified newcomer</b>${CAP.user&&CAP.user.provider==='firebase'&&CAP.user.isAnon()?'<div class="rw"><span>Save your account<br><small>Sign in with Google so your points and house follow you to a new phone</small></span><button class="btn sm" id="gSign">Sign in</button></div>':''}<div class="rw"><span>Email</span><span class="cost ok">Verified</span></div><div class="rw"><span>Phone (2-step code)</span><span class="cost ok">Verified</span></div><div class="rw"><span>Arrived in Canada</span><span class="cost">Within 12 months</span></div><small style="color:var(--mute)">We never ask for your permit or PR documents.</small></div>
+ $('#pg-me').innerHTML=`<header class="ph"><label for="meName" class="me-name-label">Your name</label><input id="meName" class="me-name" maxlength="24" autocomplete="given-name" placeholder="Type your name" value="${esc(CAP.me&&NAMES[CAP.me]||'')}"><p id="meNameStatus" role="status">${CAP.profile?.arrivalMonth?'In Canada since '+esc(new Date(CAP.profile.arrivalMonth+'-15').toLocaleDateString('en-CA',{month:'long',year:'numeric'})):'Shown to your roommates and on the boards'}</p></header>
+ <div class="card"><b>Your account</b>${CAP.user&&CAP.user.provider==='firebase'&&CAP.user.isAnon()?'<div class="rw"><span>Keep your points<br><small>Add an email and password so your points and house follow you to a new phone</small></span><button class="btn sm" id="saveAcct">Add email</button></div>':'<div class="rw"><span>Email<br><small>Your points and house follow you to any phone</small></span><span class="cost ok">Saved</span></div>'}<small style="color:var(--mute)">We never ask for your permit or PR documents.</small></div>
  ${window.Capacitor?.isNativePlatform?.()?'':'<div class="card"><b>Get the app</b><div class="rw"><span>Android<br><small>Download and install the APK</small></span><a class="btn sm" href="https://github.com/lakshya16jain-ship-it/coke-experiences/releases/download/android-latest/coca-cola-experiences.apk">Download</a></div><div class="rw"><span>iPhone<br><small>In Safari, tap Share, then Add to Home Screen</small></span></div></div>'}
  <div class="card"><a href="about.html">About Coca-Cola Experiences</a>${CAP.fn?'<button class="btn sm ghost" id="accountButton">Account</button>':''}</div><div class="card"><b>Open a Coke for 10 points</b><button class="btn" id="drinkOpening" style="margin-top:10px">Start an opening check</button></div>
  <div class="card"><b>DrinkNN: how we verify</b><div class="rw"><span>Opening sound<br><small>Listens for an opening sound during live capture</small></span></div><div class="rw"><span>Our CNN<br><small>Shows live feedback when a Coke package is detected</small></span></div><div class="rw"><span>Seal verification<br><small>Checks the same package before and after opening</small></span></div><div class="rw"><span>Risk score<br><small>Phone, timing and account signals; 30+ goes to a person, 60+ is rejected</small></span></div>
@@ -1202,6 +1219,7 @@ function renderPagesRest(){
  const accountButton=$('#accountButton');if(accountButton)accountButton.onclick=openAccount;
  $('#drinkOpening').onclick=()=>openOpeningCheck(!CAP.fn);
  $('#cnnBtn').onclick=()=>{const f=$('#file');f.accept='.zip,.json,.bin';f.multiple=true;f.removeAttribute('capture');f.onchange=async e=>{const fs=[...e.target.files];f.value='';f.multiple=false;if(!fs.length)return;$('#cnnSt').textContent='Loading…';try{const L=await cnnLoadFiles(fs);$('#cnnSt').textContent='Loaded: '+L.join(', ');toast('DrinkNN model loaded')}catch(err){$('#cnnSt').textContent='Couldn’t load: '+(err.message||'unknown');}};f.click()};
+ const sa=$('#saveAcct');if(sa)sa.onclick=openAccount;
  const gs=$('#gSign');if(gs)gs.onclick=async()=>{gs.disabled=true;try{const u=await CAP.user.signIn();CAP.me=u.uid;NAMES[u.uid]=u.displayName||'';syncPlayer();renderPages();renderFeed();toast('Signed in as '+(u.displayName||'you'))}catch(e){gs.disabled=false;toast(e&&e.code==='auth/popup-blocked'?'Allow pop-ups to sign in':'Sign-in didn’t finish. Try again')}};
  $('#frBtn').onclick=()=>{tab('fraud');subscribeFraud();renderFraud()};
  const staffTickets=$('#staffTickets');
@@ -1649,6 +1667,8 @@ async function firebaseCaps(config){
    guest:async()=>{try{await auth.signInAnonymously()}catch(e){console.warn('Guest sign-in failed',e)}},
    emailAccount:async(email,password,register)=>{
     if(!register){await auth.signInWithEmailAndPassword(email,password);return}
+    // A guest who adds an email keeps the same account, so their points and house stay with them.
+    if(auth.currentUser?.isAnonymous){await auth.currentUser.linkWithCredential(firebase.auth.EmailAuthProvider.credential(email,password));return}
     const result=await auth.createUserWithEmailAndPassword(email,password);
    },
    refreshEmail:async()=>{

@@ -96,15 +96,16 @@ async function join(store, code, uid, privacy) {
 export async function saveProfile({ auth, data }) {
   const uid = requireUid(auth);
   const firstName = String(data?.firstName ?? '').normalize('NFKC').replace(/[^\p{L}\p{M}' -]/gu, '').trim().slice(0, 24);
-  const arrivalMonth = String(data?.arrivalMonth ?? '');
+  // The arrival month is optional: the Me screen saves just the name.
+  const arrivalMonth = data?.arrivalMonth == null || data.arrivalMonth === '' ? null : String(data.arrivalMonth);
   if (!firstName) throw new HttpError('invalid-argument', 'Enter your first name.');
-  if (!monthPattern.test(arrivalMonth)) throw new HttpError('invalid-argument', 'Choose the month you arrived in Canada.');
+  if (arrivalMonth !== null && !monthPattern.test(arrivalMonth)) throw new HttpError('invalid-argument', 'Choose the month you arrived in Canada.');
   const store = db();
   const batch = store.batch();
-  batch.set(store.doc(`profiles/${uid}`), { firstName, arrivalMonth, updatedAt: Date.now() }, { merge: true });
+  batch.set(store.doc(`profiles/${uid}`), { firstName, ...(arrivalMonth ? { arrivalMonth } : {}), updatedAt: Date.now() }, { merge: true });
   batch.set(store.doc(`leaders/${uid}`), { firstName }, { merge: true });
   await batch.commit();
-  return { firstName, arrivalMonth };
+  return arrivalMonth ? { firstName, arrivalMonth } : { firstName };
 }
 
 // The House Captain creates the house and gets the invite code.
