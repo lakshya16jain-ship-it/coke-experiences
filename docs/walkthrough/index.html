@@ -10,7 +10,7 @@
 body{margin:0;background:var(--bg);color:var(--ink);font:17px/1.55 system-ui,-apple-system,"Segoe UI",sans-serif}
 .wrap{max-width:1080px;margin:0 auto;padding:0 24px}
 header{background:var(--red);color:#fff;padding:64px 0 56px;border-radius:0 0 32px 32px}
-header .eyebrow{font:600 13px/1 system-ui;letter-spacing:.08em;text-transform:uppercase}
+header .crumb{font-size:15px}
 h1{font-size:clamp(34px,5.5vw,58px);line-height:1.02;letter-spacing:-.025em;margin:14px 0 16px}
 header p{margin:0;max-width:58ch;font-size:19px}
 nav.toc{margin:28px 0 0;display:flex;flex-wrap:wrap;gap:8px}
@@ -20,7 +20,7 @@ main{padding:24px 0 80px}
 section.step{display:grid;grid-template-columns:300px 1fr;gap:56px;align-items:center;padding:56px 0;border-bottom:1px solid var(--sep)}
 section.step:last-of-type{border-bottom:0}
 .shots{display:flex;gap:14px}
-.shots img{width:100%;height:auto;display:block;border-radius:26px;box-shadow:0 1px 2px rgb(0 0 0/.08),0 14px 34px rgb(60 20 20/.14);background:#fff}
+.shots img{width:100%;height:auto;display:block;border-radius:26px;box-shadow:0 1px 2px rgb(0 0 0/.08),0 14px 34px rgb(0 0 0/.14);background:#fff}
 .shots.two img{width:calc(50% - 7px)}
 .num{display:inline-grid;place-items:center;width:38px;height:38px;border-radius:50%;background:var(--red);color:#fff;font-weight:800;font-size:17px}
 h2{font-size:clamp(26px,3.4vw,34px);line-height:1.12;letter-spacing:-.015em;margin:14px 0 12px}
@@ -33,7 +33,7 @@ ol.do li::before{content:counter(d);position:absolute;left:0;top:1px;width:22px;
 table.pts{border-collapse:collapse;font-size:15px;margin:4px 0 14px;min-width:300px}
 table.pts td{padding:7px 0;border-bottom:1px solid var(--sep)}
 table.pts td:last-child{text-align:right;font-weight:700;padding-left:24px;white-space:nowrap}
-figure.loop{margin:48px 0 8px}figure.loop video{width:100%;height:auto;display:block;border-radius:22px;box-shadow:0 14px 34px rgb(60 20 20/.14);background:#000}figure.loop figcaption{color:var(--mute);font-size:15px;margin-top:10px}
+figure.loop{margin:48px 0 8px}figure.loop video{width:100%;height:auto;display:block;border-radius:22px;box-shadow:0 14px 34px rgb(0 0 0/.14);background:#000}figure.loop figcaption{color:var(--mute);font-size:15px;margin-top:10px}
 footer{color:var(--mute);font-size:14px;padding:0 0 48px}
 @media (max-width:760px){section.step{grid-template-columns:1fr;gap:26px;padding:44px 0}.shots{max-width:300px}.shots.two{max-width:100%}}
 </style>
@@ -41,7 +41,7 @@ footer{color:var(--mute);font-size:14px;padding:0 0 48px}
 <body>
 <header>
   <div class="wrap">
-    <div class="eyebrow">Coca-Cola: House to Home · App walkthrough</div>
+    <nav class="crumb" aria-label="Breadcrumb">Coca-Cola: House to Home › App walkthrough</nav>
     <h1>From first open to a trip home</h1>
     <p>How a first-year student uses the app with their roommates: do a new Canadian First each week, enjoy a Coke, earn points as a house, and spend them on rewards and a draw for a trip home to India.</p>
     <nav class="toc" aria-label="Steps">
