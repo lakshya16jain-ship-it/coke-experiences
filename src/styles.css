@@ -174,7 +174,7 @@ textarea{resize:none}
 .ev .stub{flex:none;width:44px;text-align:center;padding-top:1px}
 .ev .stub small{display:block;font-size:12px;font-weight:600;color:var(--red)}
 .ev .stub b{display:block;font-size:26px;line-height:1.05;font-weight:400}
-.ev.live .stub b{font-size:15px;font-weight:600;color:var(--red);margin-top:4px}
+.ev.ev-live .stub b{font-size:15px;font-weight:600;color:var(--red);margin-top:4px}
 .ev .body{flex:1}
 .ev .body b{display:block;font-size:17px;font-weight:600;line-height:1.25;margin-bottom:1px}
 .ev .body small{display:block;color:var(--sec);font-size:14px}
@@ -245,7 +245,7 @@ input,textarea{caret-color:var(--red)}
 .list .ev:first-child{border-top:0}
 .ev .stub b{font:700 28px/1 var(--disp)}
 .ev .stub small{font-size:13px}
-.ev.live .stub b{font:800 17px/1 var(--disp)}
+.ev.ev-live .stub b{font:800 17px/1 var(--disp)}
 /* feed: posts run edge to edge like a real feed */
 .post{border-radius:0;margin:0 -16px 10px}
 .post .hd .wkchip{margin-left:6px}

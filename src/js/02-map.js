@@ -1,18 +1,18 @@
 // ---------- world ----------
 const WW=2000,WH=2400,MPP=5; // metres per world px
 const AV={x:1010,y:1300};let tgt=null;
-const ROADS={ns:[[300,'McLaughlin Rd'],[700,'Main St'],[1000,'Kennedy Rd'],[1400,'Bramalea Rd'],[1800,'Dixie Rd']],ew:[[300,'Bovaird Dr'],[900,'Williams Pkwy'],[1400,'Queen St'],[2100,'Steeles Ave']]};
+const ROADS={ns:[[300,'Westmount Rd'],[700,'King St'],[1000,'Weber St'],[1400,'Albert St'],[1800,'Phillip St']],ew:[[300,'Columbia St'],[900,'University Ave'],[1400,'Erb St'],[2100,'Victoria St']]};
 const PINS=[
  {id:'exp',type:'exp',x:760,y:1470,get name(){return firstForWeek(CAP.fn?CAP.activeWeek:S.week)||'Weekly First'},where:'Waterloo demo map',pts:100,get what(){return 'Capture this week’s activity. Suggested photo evidence: '+(evidenceForWeek(CAP.fn?CAP.activeWeek:S.week)||'an activity photo')+'.'}},
  {id:'s1',type:'spot',x:1090,y:1240,name:'Desi grocer',where:'Kennedy Rd at Queen St',pts:20,what:'Coke Spot partner. Buy a Coca-Cola here and show your code at the till for bonus points.'},
- {id:'s2',type:'spot',x:1560,y:1640,name:'Food court',where:'Bramalea City Centre',pts:20,what:'Coke Spot partner. Butter chicken poutine combo comes with a Coke Zero Sugar.'},
+ {id:'s2',type:'spot',x:1560,y:1640,name:'Food court',where:'Conestoga Mall',pts:20,what:'Coke Spot partner. Butter chicken poutine combo comes with a Coke Zero Sugar.'},
  {id:'s3',type:'spot',x:520,y:1150,name:'Corner store',where:'McLaughlin Rd area',pts:20,what:'Coke Spot partner. Buy a Coca-Cola here and show your code at the till for bonus points.'},
  {id:'s4',type:'spot',x:1240,y:1860,name:'Cinema',where:'Steeles Ave area',pts:20,what:'Coke Spot partner. Bollywood night every Thursday.'},
  {id:'s5',type:'spot',x:890,y:1720,name:'Shawarma & poutine',where:'Main St south',pts:20,what:'Coke Spot partner. Buy a Coca-Cola here and show your code at the till for bonus points.'},
- {id:'h1',type:'hub',x:1480,y:1180,name:'Cricket watch party',where:'Chinguacousy Park community room',pts:50,when:'Sat 7:00 pm',going:38,what:'Same match, same Coke. Big screen, chai and cold drinks. Check in on the night for +50.'},
- {id:'h2',type:'hub',x:820,y:1380,name:'Bhangra skate night',where:'Gage Park rink',pts:50,when:'Fri 8:00 pm',going:61,what:'Skates to borrow, music on, first-timers welcome. Check in on the night for +50.'},
- {id:'h3',type:'hub',x:1180,y:1540,name:'Desi Friendsgiving',where:'Springdale library hall',pts:50,what:''},
- {id:'h4',type:'hub',x:1660,y:1450,name:'Jobs and chai night',where:'Bramalea City Centre, community room',pts:50,what:''}];
+ {id:'h1',type:'hub',x:1480,y:1180,name:'Cricket watch party',where:'Waterloo Park pavilion',pts:50,when:'Sat 7:00 pm',going:38,what:'Same match, same Coke. Big screen, chai and cold drinks. Check in on the night for +50.'},
+ {id:'h2',type:'hub',x:820,y:1380,name:'Bhangra skate night',where:'Uptown Waterloo Public Square rink',pts:50,when:'Fri 8:00 pm',going:61,what:'Skates to borrow, music on, first-timers welcome. Check in on the night for +50.'},
+ {id:'h3',type:'hub',x:1180,y:1540,name:'Desi Friendsgiving',where:'Waterloo Public Library, main branch',pts:50,what:''},
+ {id:'h4',type:'hub',x:1660,y:1450,name:'Jobs and chai night',where:'Conestoga Mall, community room',pts:50,what:''}];
 const HEAT=[[760,1460,1],[700,1400,.8],[1560,1640,.95],[1480,1180,.85],[1090,1240,.7],[890,1720,.5],[1240,1860,.55],[520,1150,.35],[1750,720,.4],[1200,1450,.3],[600,1650,.3],[1350,1000,.25]];
 
 // ---------- map render ----------
@@ -28,7 +28,7 @@ const ro=new ResizeObserver(size);ro.observe(cv);
 const w2s=(x,y)=>[(x-cam.x)*Z+VW/2,(y-cam.y)*Z+VH/2];
 let rnd=(s=>()=>(s=(s*16807)%2147483647)/2147483647)(7);
 const BLOCKS=[];for(let x=0;x<WW;x+=100)for(let y=0;y<WH;y+=100){if(rnd()<.8)BLOCKS.push([x+14+rnd()*8,y+14+rnd()*8,58+rnd()*14,58+rnd()*14,rnd()])}
-const PARKS=[[1430,1040,260,220,'Chinguacousy Park'],[730,1430,110,90,'Gage Park'],[200,2150,300,180,'Conservation area'],[1100,500,180,150,'Sports fields']];
+const PARKS=[[1430,1040,260,220,'Waterloo Park'],[730,1430,110,90,'Silver Lake'],[200,2150,300,180,'Conservation area'],[1100,500,180,150,'Sports fields']];
 const inPark=(x,y)=>PARKS.some(p=>x>p[0]-10&&x<p[0]+p[2]+10&&y>p[1]-10&&y<p[1]+p[3]+10)||Math.hypot(x-1750,y-700)<190;
 // heat layer (low-res, built once)
 const hc=document.createElement('canvas');hc.width=WW/8;hc.height=WH/8;

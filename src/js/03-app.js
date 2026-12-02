@@ -1459,7 +1459,7 @@ function startHouseDemo(){
  FEED.status='ok';houseAsked=true;S.house='ELM42K';MEM.loaded=true;
  for(const [w,photo] of [[1,'seed/hug.jpg'],[4,'seed/clink.jpg'],[7,'seed/sign.jpg'],[10,'moment.jpg']])MEM.items.set(w,{week:w,title:firstForWeek(w),takenAt:Date.now()-(wk-w)*6048e5,photo});
  CAP.pool={earned:1360,spent:0,prizeEntries:0,contributions:Object.fromEntries(house)};
- document.body.classList.add('demo');setAccountGate(false);updateBalance();hud();renderPages();renderFeed();renderEvents();renderHouseCard();startStreetMap();
+ document.body.classList.add('demo');setAccountGate(false);$('#evBtn').onclick=()=>tab('events');updateBalance();hud();renderPages();renderFeed();renderEvents();renderHouseCard();startStreetMap();
  }
 async function createHouse(name,busy){
  name=String(name||'').trim().slice(0,32);if(!name)return toast('Give your house a name');
@@ -1532,7 +1532,7 @@ function renderEvents(){
  const nMine=EVENTS.filter(e=>mineRsvp(e)&&!isOver(e)).length;
  pg.innerHTML=`<header class="ph"><h2>Events</h2><p>Meet other newcomers in person. RSVP, then check in at the door for +50.</p>
  <div class="seg" role="group" aria-label="Events view"><button data-evm="up" aria-pressed="${EVS.mode==='up'}">Upcoming</button><button data-evm="mine" aria-pressed="${EVS.mode==='mine'}">Going (${nMine})</button></div></header>
- ${L.length?'<div class="list">'+L.map(e=>{const d=new Date(e.start),g=goingOf(e),sqg=houseGoing(e),live=isLive(e);return`<button class="ev ${live?'live':''}" data-ev="${e.id}"><span class="stub"><small>${d.toLocaleDateString('en-CA',{weekday:'short'}).replace('.','')}</small><b>${live?'Live':d.getDate()}</b></span><span class="body"><b>${esc(e.title)}</b><small>${esc(whenOf(e))}</small><small>${esc(e.where)}</small><span class="meta">${live?`<span class="live-b">${hereOf(e)} here now</span>`:`<span class="capbar"><i style="width:${Math.min(100,g/e.cap*100)}%"></i></span><span>${g>=e.cap?'Full, waitlist open':g+' going'}</span>`}${avs(sqg)}${mineRsvp(e)?'<span class="mine-b">You’re going</span>':''}</span></span></button>`}).join('')+'</div>':`<div class="empty">${EVS.mode==='mine'?'You haven’t RSVP’d to anything yet. Pick an event from Upcoming.':'No events this week. New ones go up every Monday.'}</div>`}`;
+ ${L.length?'<div class="list">'+L.map(e=>{const d=new Date(e.start),g=goingOf(e),sqg=houseGoing(e),live=isLive(e);return`<button class="ev ${live?'ev-live':''}" data-ev="${e.id}"><span class="stub"><small>${d.toLocaleDateString('en-CA',{weekday:'short'}).replace('.','')}</small><b>${live?'Live':d.getDate()}</b></span><span class="body"><b>${esc(e.title)}</b><small>${esc(whenOf(e))}</small><small>${esc(e.where)}</small><span class="meta">${live?`<span class="live-b">${hereOf(e)} here now</span>`:`<span class="capbar"><i style="width:${Math.min(100,g/e.cap*100)}%"></i></span><span>${g>=e.cap?'Full, waitlist open':g+' going'}</span>`}${avs(sqg)}${mineRsvp(e)?'<span class="mine-b">You’re going</span>':''}</span></span></button>`}).join('')+'</div>':`<div class="empty">${EVS.mode==='mine'?'You haven’t RSVP’d to anything yet. Pick an event from Upcoming.':'No events this week. New ones go up every Monday.'}</div>`}`;
  pg.querySelectorAll('[data-evm]').forEach(b=>b.onclick=()=>{EVS.mode=b.dataset.evm;renderEvents()});
  pg.querySelectorAll('[data-ev]').forEach(b=>b.onclick=()=>openEvent(EVENTS.find(e=>e.id===b.dataset.ev)))}
 function openEvent(e){EVS.open=e;drawEvSheet()}
